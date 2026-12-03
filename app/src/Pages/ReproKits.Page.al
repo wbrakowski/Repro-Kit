@@ -108,6 +108,20 @@ page 98511 "Repro Kits"
                     CurrPage.Update(false);
                 end;
             }
+            action(ImportFromFile)
+            {
+                Caption = 'Import from File';
+                ToolTip = 'Reads a kit file, checks it against this environment and imports it into a new company.';
+                Image = Import;
+
+                trigger OnAction()
+                var
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    ReproKitMgt.ImportFromFile();
+                    CurrPage.Update(false);
+                end;
+            }
             action(OpenCompany)
             {
                 Caption = 'Open Company';

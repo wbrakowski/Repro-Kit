@@ -2,6 +2,12 @@ namespace ReproKit;
 
 codeunit 98510 "Repro Kit Mgt."
 {
+    var
+        PickFileTxt: Label 'Select the kit file', Locked = true;
+        FileFilterTxt: Label 'Repro Kit (*.reprokit)|*.reprokit', Locked = true;
+        ImportedMsg: Label 'The kit %1 was imported into the company %2.', Comment = '%1=kit code, %2=company name';
+        BlockedErr: Label 'The kit cannot be imported. Resolve the blocking findings first.';
+
     procedure SetRootRecord(var ReproKit: Record "Repro Kit"; var RootRef: RecordRef)
     begin
         RootRef.SetRecFilter();
@@ -20,6 +26,43 @@ codeunit 98510 "Repro Kit Mgt."
         Exporter: Codeunit "Repro Kit Exporter";
     begin
         Exporter.Export(ReproKit);
+    end;
+
+    procedure ImportFromFile()
+    var
+        Importer: Codeunit "Repro Kit Importer";
+        CheckLines: Record "Repro Kit Check Line" temporary;
+        ReproKit: Record "Repro Kit";
+        InStr: InStream;
+        FileName: Text;
+    begin
+        if not UploadIntoStream(PickFileTxt, '', FileFilterTxt, FileName, InStr) then
+            exit;
+        Importer.Open(InStr);
+        Importer.Check(CheckLines);
+        if not ConfirmCheck(CheckLines) then begin
+            Importer.Close();
+            exit;
+        end;
+        Importer.Import(ReproKit);
+        Importer.Close();
+        Message(ImportedMsg, ReproKit.Code, ReproKit."Company Name");
+    end;
+
+    local procedure ConfirmCheck(var CheckLines: Record "Repro Kit Check Line" temporary): Boolean
+    var
+        Compatibility: Codeunit "Repro Kit Compatibility";
+        ImportCheck: Page "Repro Kit Import Check";
+    begin
+        if CheckLines.IsEmpty() then
+            exit(true);
+        ImportCheck.SetLines(CheckLines);
+        if Compatibility.HasBlockingLines(CheckLines) then begin
+            ImportCheck.RunModal();
+            Error(BlockedErr);
+        end;
+        ImportCheck.LookupMode(true);
+        exit(ImportCheck.RunModal() = Action::LookupOK);
     end;
 
     procedure CreateCompany(var ReproKit: Record "Repro Kit")

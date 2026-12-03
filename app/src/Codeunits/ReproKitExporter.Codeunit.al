@@ -39,14 +39,14 @@ codeunit 98518 "Repro Kit Exporter"
         Collector.GetRecords(TempKitRecord);
 
         DataCompression.CreateZipArchive();
-        AddTables(TempKitRecord, DataCompression, TablesJson);
+        AddTables(ReproKit.Code, TempKitRecord, DataCompression, TablesJson);
         AddTextEntry(DataCompression, ManifestFileTok, GetManifest(ReproKit, TablesJson));
         TempBlob.CreateOutStream(OutStr);
         DataCompression.SaveZipArchive(OutStr);
         DataCompression.CloseZipArchive();
     end;
 
-    local procedure AddTables(var TempKitRecord: Record "Repro Kit Record" temporary; var DataCompression: Codeunit "Data Compression"; var TablesJson: JsonArray)
+    local procedure AddTables(KitCode: Code[20]; var TempKitRecord: Record "Repro Kit Record" temporary; var DataCompression: Codeunit "Data Compression"; var TablesJson: JsonArray)
     var
         KitRecords: Record "Repro Kit Record" temporary;
         TableID: Integer;
@@ -59,12 +59,13 @@ codeunit 98518 "Repro Kit Exporter"
             TableID := TempKitRecord."Table ID";
             KitRecords.Copy(TempKitRecord, true);
             KitRecords.SetRange("Table ID", TableID);
-            AddTable(TableID, KitRecords, DataCompression, TablesJson);
+            AddTable(KitCode, TableID, KitRecords, DataCompression, TablesJson);
         until false;
     end;
 
-    local procedure AddTable(TableID: Integer; var KitRecords: Record "Repro Kit Record" temporary; var DataCompression: Codeunit "Data Compression"; var TablesJson: JsonArray)
+    local procedure AddTable(KitCode: Code[20]; TableID: Integer; var KitRecords: Record "Repro Kit Record" temporary; var DataCompression: Codeunit "Data Compression"; var TablesJson: JsonArray)
     var
+        ReproKitTable: Record "Repro Kit Table";
         RecRef: RecordRef;
         FieldNos: List of [Integer];
         RecordsJson: JsonArray;
@@ -87,6 +88,10 @@ codeunit 98518 "Repro Kit Exporter"
         TableJson.Add('id', TableID);
         TableJson.Add('name', RecRef.Name());
         TableJson.Add('records', RecordsJson.Count());
+        if ReproKitTable.Get(KitCode, TableID) then begin
+            TableJson.Add('reason', Format(ReproKitTable.Reason, 0, 9));
+            TableJson.Add('truncated', ReproKitTable.Truncated);
+        end;
         TableJson.Add('file', FileName);
         TableJson.Add('fields', GetFieldsJson(TableID, FieldNos));
         TableJson.Add('notExportedFields', GetNotExportedFieldsJson(TableID));
