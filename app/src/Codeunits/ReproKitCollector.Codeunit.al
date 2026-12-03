@@ -25,7 +25,7 @@ codeunit 98506 "Repro Kit Collector"
         TooManyRootRecordsErr: Label 'The filter matches more than %1 records. Narrow it down.', Comment = '%1=maximum number of records';
         NoReadPermissionTxt: Label 'No permission to read the table.';
         ManyDimensionSetsTxt: Label 'More than %1 rows. All of them are taken so that dimension set ids stay valid.', Comment = '%1=number of rows';
-        ProgressTxt: Label 'Reading the tables of the company...\@1@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@', Locked = true;
+        ProgressTxt: Label 'Reading the tables of the company...\Tables read: #1#####\Tables in total: #2#####', Locked = true;
         FollowingTxt: Label 'Collecting the records the kit needs...\Records processed: #1#######\Records in the kit: #2#######', Locked = true;
         RelationStepLimit: Integer;
         KitLimit: Integer;
@@ -133,13 +133,14 @@ codeunit 98506 "Repro Kit Collector"
         if GuiAllowed() then begin
             Window.Open(ProgressTxt);
             Window.Update(1, 0);
+            Window.Update(2, TablesTotal);
             LastUpdate := CurrentDateTime();
         end;
         if TableMetadata.FindSet() then
             repeat
                 TablesRead += 1;
                 if GuiAllowed() and (CurrentDateTime() - LastUpdate > 300) then begin
-                    Window.Update(1, 10000 * TablesRead div TablesTotal);
+                    Window.Update(1, TablesRead);
                     LastUpdate := CurrentDateTime();
                 end;
                 if IsDimensionSetTable(TableMetadata.ID) then

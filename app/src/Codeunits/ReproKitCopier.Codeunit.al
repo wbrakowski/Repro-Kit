@@ -5,7 +5,7 @@ using System.Reflection;
 codeunit 98508 "Repro Kit Copier"
 {
     var
-        CopyingTxt: Label 'Copying the records into the new company...\@1@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\Table: #2##############################', Locked = true;
+        CopyingTxt: Label 'Copying the records into the new company...\Tables copied: #1#####\Tables in the kit: #3#####\Current table: #2##############################', Locked = true;
     procedure CopyKit(var ReproKit: Record "Repro Kit"; var TempReproKitRecord: Record "Repro Kit Record" temporary)
     var
         KitRecords: Record "Repro Kit Record" temporary;
@@ -28,8 +28,9 @@ codeunit 98508 "Repro Kit Copier"
             TableID := TempReproKitRecord."Table ID";
             TablesDone += 1;
             if GuiAllowed() then begin
-                Window.Update(1, 10000 * TablesDone div TablesTotal);
+                Window.Update(1, TablesDone - 1);
                 Window.Update(2, GetTableCaption(ReproKit.Code, TableID));
+                Window.Update(3, TablesTotal);
             end;
             KitRecords.Copy(TempReproKitRecord, true);
             KitRecords.SetRange("Table ID", TableID);
