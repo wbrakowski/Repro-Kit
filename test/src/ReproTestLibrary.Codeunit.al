@@ -1,0 +1,98 @@
+namespace ReproKit.Test;
+
+using ReproKit;
+
+codeunit 98610 "Repro Test Library"
+{
+    var
+        Collector: Codeunit "Repro Kit Collector";
+
+    procedure ClearData()
+    var
+        ReproKit: Record "Repro Kit";
+        ReproKitTable: Record "Repro Kit Table";
+        TestHeader: Record "Repro Test Header";
+        TestItem: Record "Repro Test Item";
+        TestLine: Record "Repro Test Line";
+        TestLink: Record "Repro Test Link";
+        TestEntry: Record "Repro Test Entry";
+        TestSetup: Record "Repro Test Setup";
+        TestDocHeader: Record "Repro Test Doc Header";
+        TestDocLine: Record "Repro Test Doc Line";
+    begin
+        TestHeader.DeleteAll(false);
+        TestItem.DeleteAll(false);
+        TestLine.DeleteAll(false);
+        TestLink.DeleteAll(false);
+        TestEntry.DeleteAll(false);
+        TestSetup.DeleteAll(false);
+        TestDocHeader.DeleteAll(false);
+        TestDocLine.DeleteAll(false);
+        ReproKit.SetFilter("Code", 'T*');
+        ReproKit.DeleteAll(false);
+        ReproKitTable.SetFilter("Kit Code", 'T*');
+        ReproKitTable.DeleteAll(false);
+    end;
+
+    procedure CreateHeader(HeaderCode: Code[20]) TestHeader: Record "Repro Test Header"
+    begin
+        TestHeader.Init();
+        TestHeader.Code := HeaderCode;
+        TestHeader.Insert(false);
+    end;
+
+    procedure CreateItem(ItemNo: Code[20]; RelatedItemNo: Code[20]) TestItem: Record "Repro Test Item"
+    begin
+        TestItem.Init();
+        TestItem."No." := ItemNo;
+        TestItem."Related Item No." := RelatedItemNo;
+        TestItem.Insert(false);
+    end;
+
+    procedure CreateLine(HeaderCode: Code[20]; LineNo: Integer; LineType: Enum "Repro Test Line Type"; No: Code[20]) TestLine: Record "Repro Test Line"
+    begin
+        TestLine.Init();
+        TestLine."Header Code" := HeaderCode;
+        TestLine."Line No." := LineNo;
+        TestLine.Type := LineType;
+        TestLine."No." := No;
+        TestLine.Insert(false);
+    end;
+
+    procedure CreateKit(KitCode: Code[20]; RootRecord: Variant; SmallTableLimit: Integer) ReproKit: Record "Repro Kit"
+    var
+        RootRef: RecordRef;
+    begin
+        RootRef.GetTable(RootRecord);
+        RootRef.SetRecFilter();
+        ReproKit.Init();
+        ReproKit.Code := KitCode;
+        ReproKit."Root Table ID" := RootRef.Number();
+        ReproKit."Root Filter" := CopyStr(RootRef.GetView(false), 1, MaxStrLen(ReproKit."Root Filter"));
+        ReproKit."Small Table Limit" := SmallTableLimit;
+        ReproKit.Insert(true);
+    end;
+
+    procedure CollectKit(var ReproKit: Record "Repro Kit"; var TempReproKitRecord: Record "Repro Kit Record" temporary)
+    begin
+        Collector.Collect(ReproKit);
+        Collector.GetRecords(TempReproKitRecord);
+    end;
+
+    procedure InKit(var TempReproKitRecord: Record "Repro Kit Record" temporary; RecordVariant: Variant): Boolean
+    var
+        RecRef: RecordRef;
+    begin
+        RecRef.GetTable(RecordVariant);
+        exit(TempReproKitRecord.Get(RecRef.Number(), RecRef.Field(RecRef.SystemIdNo()).Value()));
+    end;
+
+    procedure ReasonInKit(var TempReproKitRecord: Record "Repro Kit Record" temporary; RecordVariant: Variant): Enum "Repro Kit Reason"
+    var
+        RecRef: RecordRef;
+    begin
+        RecRef.GetTable(RecordVariant);
+        TempReproKitRecord.Get(RecRef.Number(), RecRef.Field(RecRef.SystemIdNo()).Value());
+        exit(TempReproKitRecord.Reason);
+    end;
+}
