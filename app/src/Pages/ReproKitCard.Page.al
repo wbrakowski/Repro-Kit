@@ -1,5 +1,7 @@
 namespace ReproKit;
 
+using Microsoft.Utilities;
+
 page 98512 "Repro Kit Card"
 {
     Caption = 'Repro Kit';
@@ -67,6 +69,17 @@ page 98512 "Repro Kit Card"
     {
         area(Processing)
         {
+            action(ChooseRecord)
+            {
+                Caption = 'Choose Record';
+                ToolTip = 'Chooses the record the kit starts from in the list of the root table and sets the root filter to it.';
+                Image = SelectEntries;
+
+                trigger OnAction()
+                begin
+                    ChooseRootRecord();
+                end;
+            }
             action(CollectAndPreview)
             {
                 Caption = 'Collect and Preview';
@@ -84,11 +97,37 @@ page 98512 "Repro Kit Card"
         }
         area(Promoted)
         {
+            actionref(ChooseRecord_Promoted; ChooseRecord)
+            {
+            }
             actionref(CollectAndPreview_Promoted; CollectAndPreview)
             {
             }
         }
     }
+
+    var
+        NoListPageErr: Label 'There is no list page for the table %1.', Comment = '%1=table caption';
+
+    local procedure ChooseRootRecord()
+    var
+        PageManagement: Codeunit "Page Management";
+        ReproKitMgt: Codeunit "Repro Kit Mgt.";
+        RootRef: RecordRef;
+        RootRefVariant: Variant;
+        ListPageID: Integer;
+    begin
+        Rec.TestField("Root Table ID");
+        ListPageID := PageManagement.GetDefaultLookupPageID(Rec."Root Table ID");
+        if ListPageID = 0 then
+            Error(NoListPageErr, Rec."Root Table Caption");
+        RootRef.Open(Rec."Root Table ID");
+        RootRefVariant := RootRef;
+        if Page.RunModal(ListPageID, RootRefVariant) <> Action::LookupOK then
+            exit;
+        RootRef := RootRefVariant;
+        ReproKitMgt.SetRootRecord(Rec, RootRef);
+    end;
 
     local procedure EditRootFilter()
     var

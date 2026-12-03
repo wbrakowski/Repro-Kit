@@ -14,6 +14,7 @@ codeunit 98506 "Repro Kit Collector"
         PendingDetails: Dictionary of [Text, Integer];
         KitCode: Code[20];
         SmallTableLimit: Integer;
+        RootTableID: Integer;
         RecordCount: Integer;
         NoRootTableErr: Label 'Choose the table of the record the kit starts from.';
         NoRootFilterErr: Label 'Set a filter that selects the records the kit starts from.';
@@ -70,6 +71,7 @@ codeunit 98506 "Repro Kit Collector"
     begin
         KitCode := ReproKit.Code;
         SmallTableLimit := ReproKit."Small Table Limit";
+        RootTableID := ReproKit."Root Table ID";
         RelationStepLimit := 1000;
         KitLimit := 100000;
         DimensionSetWarningLimit := 100000;
@@ -147,7 +149,7 @@ codeunit 98506 "Repro Kit Collector"
     begin
         if Records = 0 then
             exit;
-        if IsEntryTable or IsExcludedTable(TableID) or (Records > SmallTableLimit) then
+        if IsEntryTable or IsExcludedTable(TableID) or (TableID = RootTableID) or (Records > SmallTableLimit) then
             exit;
         TakeAll(TableID, "Repro Kit Reason"::"Small Table");
     end;

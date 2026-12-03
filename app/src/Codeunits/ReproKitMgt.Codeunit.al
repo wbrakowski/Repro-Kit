@@ -2,6 +2,12 @@ namespace ReproKit;
 
 codeunit 98510 "Repro Kit Mgt."
 {
+    procedure SetRootRecord(var ReproKit: Record "Repro Kit"; var RootRef: RecordRef)
+    begin
+        RootRef.SetRecFilter();
+        ReproKit."Root Filter" := CopyStr(RootRef.GetView(false), 1, MaxStrLen(ReproKit."Root Filter"));
+    end;
+
     procedure Collect(var ReproKit: Record "Repro Kit")
     var
         Collector: Codeunit "Repro Kit Collector";

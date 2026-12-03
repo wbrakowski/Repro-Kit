@@ -282,6 +282,25 @@ codeunit 98611 "Repro Collector Test"
     end;
 
     [Test]
+    procedure RootTableIsNotTakenCompletely()
+    var
+        TestHeader: Record "Repro Test Header";
+        OtherHeader: Record "Repro Test Header";
+        ReproKit: Record "Repro Kit";
+        TempReproKitRecord: Record "Repro Kit Record" temporary;
+    begin
+        Library.ClearData();
+        TestHeader := Library.CreateHeader('H1');
+        OtherHeader := Library.CreateHeader('H2');
+        ReproKit := Library.CreateKit('T1', TestHeader, 100);
+
+        Library.CollectKit(ReproKit, TempReproKitRecord);
+
+        Assert.IsTrue(Library.InKit(TempReproKitRecord, TestHeader), 'The root record is missing.');
+        Assert.IsFalse(Library.InKit(TempReproKitRecord, OtherHeader), 'Another record of the root table was taken.');
+    end;
+
+    [Test]
     procedure SamePrimaryKeyNarrowsDetails()
     var
         QuoteHeader: Record "Repro Test Doc Header";

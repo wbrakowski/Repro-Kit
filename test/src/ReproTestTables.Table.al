@@ -3,6 +3,7 @@ namespace ReproKit.Test;
 table 98600 "Repro Test Header"
 {
     DataClassification = SystemMetadata;
+    LookupPageId = "Repro Test Header List";
 
     fields
     {
