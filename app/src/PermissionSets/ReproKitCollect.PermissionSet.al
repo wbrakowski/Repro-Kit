@@ -13,6 +13,8 @@ permissionset 98515 "Repro Kit - Collect"
         table "Repro Kit Record" = X,
         tabledata "Repro Kit Record" = RIMD,
         codeunit "Repro Kit Collector" = X,
+        codeunit "Repro Kit Exporter" = X,
+        codeunit "Repro Kit Value Converter" = X,
         codeunit "Repro Kit Mgt." = X,
         codeunit "Repro Kit Relation Reader" = X,
         page "Repro Kit Card" = X,

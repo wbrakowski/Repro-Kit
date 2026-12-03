@@ -66,6 +66,7 @@ page 98511 "Repro Kits"
                 Caption = 'Collect and Preview';
                 ToolTip = 'Collects the records the kit needs and shows which tables they belong to. Nothing is copied.';
                 Image = Calculate;
+                Enabled = IsLocalKit;
 
                 trigger OnAction()
                 var
@@ -82,6 +83,7 @@ page 98511 "Repro Kits"
                 Caption = 'Create Company';
                 ToolTip = 'Creates a new company and copies the records of the kit into it.';
                 Image = Copy;
+                Enabled = CanCreateCompany;
 
                 trigger OnAction()
                 var
@@ -94,11 +96,41 @@ page 98511 "Repro Kits"
                     CurrPage.Update(false);
                 end;
             }
+            action(ExportToFile)
+            {
+                Caption = 'Export to File';
+                ToolTip = 'Collects the records the kit needs and downloads them as a kit file that can be imported in another environment.';
+                Image = Export;
+                Enabled = IsLocalKit;
+
+                trigger OnAction()
+                var
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    ReproKitMgt.ExportToFile(Rec);
+                    CurrPage.Update(false);
+                end;
+            }
+            action(ImportFromFile)
+            {
+                Caption = 'Import from File';
+                ToolTip = 'Reads a kit file, checks it against this environment and imports it into a new company.';
+                Image = Import;
+
+                trigger OnAction()
+                var
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    ReproKitMgt.ImportFromFile();
+                    CurrPage.Update(false);
+                end;
+            }
             action(OpenCompany)
             {
                 Caption = 'Open Company';
                 ToolTip = 'Opens the company of the kit in the web client.';
                 Image = Company;
+                Enabled = HasCompany;
 
                 trigger OnAction()
                 begin
@@ -111,6 +143,7 @@ page 98511 "Repro Kits"
                 Caption = 'Delete Company';
                 ToolTip = 'Deletes the company of the kit with all its data.';
                 Image = Delete;
+                Enabled = HasCompany;
 
                 trigger OnAction()
                 var
@@ -165,9 +198,19 @@ page 98511 "Repro Kits"
     }
 
     var
+        IsLocalKit: Boolean;
+        HasCompany: Boolean;
+        CanCreateCompany: Boolean;
         CreateCompanyQst: Label 'Create a company for the kit %1 and copy the records into it?', Comment = '%1=kit code';
         DeleteCompanyQst: Label 'Delete the company %1 with all its data?', Comment = '%1=company name';
         DeleteCompanyAgainQst: Label 'The company %1 and all its data will be lost. Do you really want to delete it?', Comment = '%1=company name';
         DeleteExpiredQst: Label 'Delete the companies of all expired kits?';
         ExpiredDeletedMsg: Label '%1 companies were deleted.', Comment = '%1=number of companies';
+
+    trigger OnAfterGetCurrRecord()
+    begin
+        IsLocalKit := Rec.Origin <> Rec.Origin::Imported;
+        HasCompany := not IsNullGuid(Rec."Company Id");
+        CanCreateCompany := IsLocalKit and not HasCompany;
+    end;
 }

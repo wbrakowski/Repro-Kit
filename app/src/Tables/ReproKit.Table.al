@@ -123,6 +123,24 @@ table 98500 "Repro Kit"
             InitValue = 2000;
             MinValue = 0;
         }
+        field(18; Origin; Enum "Repro Kit Origin")
+        {
+            Caption = 'Origin';
+            ToolTip = 'Specifies whether the kit was collected in this environment or imported from a kit file.';
+            Editable = false;
+            InitValue = Collected;
+
+            trigger OnValidate()
+            begin
+                TestField(Origin);
+            end;
+        }
+        field(19; "Source Environment"; Text[250])
+        {
+            Caption = 'Source Environment';
+            ToolTip = 'Specifies the environment an imported kit file was created in.';
+            Editable = false;
+        }
     }
 
     keys
