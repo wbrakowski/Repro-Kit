@@ -15,6 +15,13 @@ codeunit 98510 "Repro Kit Mgt."
         Collector.Collect(ReproKit);
     end;
 
+    procedure ExportToFile(var ReproKit: Record "Repro Kit")
+    var
+        Exporter: Codeunit "Repro Kit Exporter";
+    begin
+        Exporter.Export(ReproKit);
+    end;
+
     procedure CreateCompany(var ReproKit: Record "Repro Kit")
     var
         Collector: Codeunit "Repro Kit Collector";

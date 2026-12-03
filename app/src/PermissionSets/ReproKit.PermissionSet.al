@@ -17,6 +17,7 @@ permissionset 98514 "Repro Kit"
         codeunit "Repro Company Mgt." = X,
         codeunit "Repro Kit Collector" = X,
         codeunit "Repro Kit Copier" = X,
+        codeunit "Repro Kit Exporter" = X,
         codeunit "Repro Kit Mgt." = X,
         codeunit "Repro Kit Record Writer" = X,
         codeunit "Repro Kit Relation Reader" = X,

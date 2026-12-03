@@ -112,6 +112,20 @@ page 98512 "Repro Kit Card"
                     CurrPage.Update(false);
                 end;
             }
+            action(ExportToFile)
+            {
+                Caption = 'Export to File';
+                ToolTip = 'Collects the records the kit needs and downloads them as a kit file that can be imported in another environment.';
+                Image = Export;
+
+                trigger OnAction()
+                var
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    ReproKitMgt.ExportToFile(Rec);
+                    CurrPage.Update(false);
+                end;
+            }
             action(OpenCompany)
             {
                 Caption = 'Open Company';
