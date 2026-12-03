@@ -10,19 +10,22 @@ codeunit 98506 "Repro Kit Collector"
         TempTableLine: Record "Repro Kit Table" temporary;
         TempKitRecord: Record "Repro Kit Record" temporary;
         Reader: Codeunit "Repro Kit Relation Reader";
+        Window: Dialog;
         DefaultDimensionTables: List of [Integer];
         PendingDetails: Dictionary of [Text, Integer];
         KitCode: Code[20];
         SmallTableLimit: Integer;
         RootTableID: Integer;
         RecordCount: Integer;
+        ProcessedRecords: Integer;
         NoRootTableErr: Label 'Choose the table of the record the kit starts from.';
         NoRootFilterErr: Label 'Set a filter that selects the records the kit starts from.';
         NoRootRecordErr: Label 'No record matches the filter of the kit.';
         TooManyRootRecordsErr: Label 'The filter matches more than %1 records. Narrow it down.', Comment = '%1=maximum number of records';
         NoReadPermissionTxt: Label 'No permission to read the table.';
         ManyDimensionSetsTxt: Label 'More than %1 rows. All of them are taken so that dimension set ids stay valid.', Comment = '%1=number of rows';
-        ProgressTxt: Label 'Reading the tables of the company...';
+        ProgressTxt: Label 'Reading the tables of the company...\@1@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@', Locked = true;
+        FollowingTxt: Label 'Collecting the records the kit needs...\Records processed: #1#######\Records in the kit: #2#######', Locked = true;
         RelationStepLimit: Integer;
         KitLimit: Integer;
         DimensionSetWarningLimit: Integer;
@@ -115,8 +118,10 @@ codeunit 98506 "Repro Kit Collector"
     local procedure ReadCensus()
     var
         TableMetadata: Record "Table Metadata";
-        Window: Dialog;
         Records: Integer;
+        TablesTotal: Integer;
+        TablesRead: Integer;
+        ProgressStep: Integer;
         IsEntryTable: Boolean;
         CanRead: Boolean;
     begin
@@ -124,10 +129,15 @@ codeunit 98506 "Repro Kit Collector"
         TableMetadata.SetRange(DataPerCompany, true);
         TableMetadata.SetFilter(ID, '<%1', 2000000000);
         TableMetadata.SetFilter(ObsoleteState, '<>%1', TableMetadata.ObsoleteState::Removed);
+        TablesTotal := TableMetadata.Count();
+        ProgressStep := TablesTotal div 100 + 1;
         if GuiAllowed() then
             Window.Open(ProgressTxt);
         if TableMetadata.FindSet() then
             repeat
+                TablesRead += 1;
+                if GuiAllowed() and (TablesRead mod ProgressStep = 0) then
+                    Window.Update(1, 10000 * TablesRead div TablesTotal);
                 if IsDimensionSetTable(TableMetadata.ID) then
                     continue;
                 Clear(Records);
@@ -189,9 +199,14 @@ codeunit 98506 "Repro Kit Collector"
 
     local procedure FollowRelations()
     begin
+        ProcessedRecords := 0;
+        if GuiAllowed() then
+            Window.Open(FollowingTxt);
         repeat
             ProcessWorkList();
         until not ResolvePending();
+        if GuiAllowed() then
+            Window.Close();
     end;
 
     local procedure ProcessWorkList()
@@ -205,6 +220,11 @@ codeunit 98506 "Repro Kit Collector"
             TempKitRecord.Processed := true;
             TempKitRecord.Modify();
             ProcessRecord(WorkRecord."Table ID", WorkRecord."Record System Id");
+            ProcessedRecords += 1;
+            if GuiAllowed() and (ProcessedRecords mod 10 = 0) then begin
+                Window.Update(1, ProcessedRecords);
+                Window.Update(2, RecordCount);
+            end;
         end;
     end;
 
