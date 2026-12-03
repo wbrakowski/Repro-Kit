@@ -86,6 +86,7 @@ page 98512 "Repro Kit Card"
                 Caption = 'Collect and Preview';
                 ToolTip = 'Collects the records the kit needs and shows which tables they belong to. Nothing is copied.';
                 Image = Calculate;
+                Enabled = IsLocalKit;
 
                 trigger OnAction()
                 var
@@ -100,6 +101,7 @@ page 98512 "Repro Kit Card"
                 Caption = 'Create Company';
                 ToolTip = 'Creates a new company and copies the records of the kit into it.';
                 Image = Copy;
+                Enabled = CanCreateCompany;
 
                 trigger OnAction()
                 var
@@ -117,6 +119,7 @@ page 98512 "Repro Kit Card"
                 Caption = 'Export to File';
                 ToolTip = 'Collects the records the kit needs and downloads them as a kit file that can be imported in another environment.';
                 Image = Export;
+                Enabled = IsLocalKit;
 
                 trigger OnAction()
                 var
@@ -131,6 +134,7 @@ page 98512 "Repro Kit Card"
                 Caption = 'Open Company';
                 ToolTip = 'Opens the company of the kit in the web client.';
                 Image = Company;
+                Enabled = HasCompany;
 
                 trigger OnAction()
                 begin
@@ -143,6 +147,7 @@ page 98512 "Repro Kit Card"
                 Caption = 'Delete Company';
                 ToolTip = 'Deletes the company of the kit with all its data.';
                 Image = Delete;
+                Enabled = HasCompany;
 
                 trigger OnAction()
                 var
@@ -180,10 +185,20 @@ page 98512 "Repro Kit Card"
     }
 
     var
+        IsLocalKit: Boolean;
+        HasCompany: Boolean;
+        CanCreateCompany: Boolean;
         CreateCompanyQst: Label 'Create a company for the kit %1 and copy the records into it?', Comment = '%1=kit code';
         DeleteCompanyQst: Label 'Delete the company %1 with all its data?', Comment = '%1=company name';
         DeleteCompanyAgainQst: Label 'The company %1 and all its data will be lost. Do you really want to delete it?', Comment = '%1=company name';
         NoListPageErr: Label 'There is no list page for the table %1.', Comment = '%1=table caption';
+
+    trigger OnAfterGetCurrRecord()
+    begin
+        IsLocalKit := Rec.Origin <> Rec.Origin::Imported;
+        HasCompany := not IsNullGuid(Rec."Company Id");
+        CanCreateCompany := IsLocalKit and not HasCompany;
+    end;
 
     local procedure ChooseRootRecord()
     var

@@ -185,6 +185,9 @@ codeunit 98616 "Repro Importer Test"
 
         asserterror ReproKitMgt.Collect(ReproKit);
         Assert.ExpectedError('was imported from a file');
+
+        asserterror ReproKitMgt.ExportToFile(ReproKit);
+        Assert.ExpectedError('was imported from a file');
         Cleanup();
     end;
 

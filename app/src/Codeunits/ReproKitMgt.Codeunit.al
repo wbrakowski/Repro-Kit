@@ -27,6 +27,7 @@ codeunit 98510 "Repro Kit Mgt."
     var
         Exporter: Codeunit "Repro Kit Exporter";
     begin
+        CheckNotImported(ReproKit);
         Exporter.Export(ReproKit);
     end;
 
