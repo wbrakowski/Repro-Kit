@@ -169,6 +169,26 @@ codeunit 98616 "Repro Importer Test"
     end;
 
     [Test]
+    procedure ImportedKitCannotBeCollectedOrCreatedLocally()
+    var
+        ReproKit: Record "Repro Kit";
+        ReproKitMgt: Codeunit "Repro Kit Mgt.";
+    begin
+        Cleanup();
+        ReproKit.Init();
+        ReproKit.Code := 'TEST-IMPK';
+        ReproKit.Origin := ReproKit.Origin::Imported;
+        ReproKit.Insert(false);
+
+        asserterror ReproKitMgt.CreateCompany(ReproKit);
+        Assert.ExpectedError('was imported from a file');
+
+        asserterror ReproKitMgt.Collect(ReproKit);
+        Assert.ExpectedError('was imported from a file');
+        Cleanup();
+    end;
+
+    [Test]
     procedure NoBlockingLinesForMatchingFile()
     var
         CheckLines: Record "Repro Kit Check Line" temporary;

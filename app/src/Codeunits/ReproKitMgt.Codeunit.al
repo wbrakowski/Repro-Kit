@@ -7,6 +7,7 @@ codeunit 98510 "Repro Kit Mgt."
         FileFilterTxt: Label 'Repro Kit (*.reprokit)|*.reprokit', Locked = true;
         ImportedMsg: Label 'The kit %1 was imported into the company %2.', Comment = '%1=kit code, %2=company name';
         BlockedErr: Label 'The kit cannot be imported. Resolve the blocking findings first.';
+        ImportedKitErr: Label 'The kit %1 was imported from a file. Its records exist only in the file, not in this environment. Import the file again to get a new company.', Comment = '%1=kit code';
 
     procedure SetRootRecord(var ReproKit: Record "Repro Kit"; var RootRef: RecordRef)
     begin
@@ -18,6 +19,7 @@ codeunit 98510 "Repro Kit Mgt."
     var
         Collector: Codeunit "Repro Kit Collector";
     begin
+        CheckNotImported(ReproKit);
         Collector.Collect(ReproKit);
     end;
 
@@ -72,6 +74,7 @@ codeunit 98510 "Repro Kit Mgt."
         ReproCompanyMgt: Codeunit "Repro Company Mgt.";
         TempReproKitRecord: Record "Repro Kit Record" temporary;
     begin
+        CheckNotImported(ReproKit);
         ReproCompanyMgt.CheckCanCreate(ReproKit);
         Collector.Collect(ReproKit);
         Collector.GetRecords(TempReproKitRecord);
@@ -80,6 +83,12 @@ codeunit 98510 "Repro Kit Mgt."
         ReproKit.Status := ReproKit.Status::"Company Created";
         ReproKit.Modify(false);
         Commit();
+    end;
+
+    local procedure CheckNotImported(ReproKit: Record "Repro Kit")
+    begin
+        if ReproKit.Origin = ReproKit.Origin::Imported then
+            Error(ImportedKitErr, ReproKit.Code);
     end;
 
     procedure DeleteCompany(var ReproKit: Record "Repro Kit")
