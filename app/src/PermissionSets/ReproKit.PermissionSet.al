@@ -20,6 +20,7 @@ permissionset 98514 "Repro Kit"
         codeunit "Repro Kit Mgt." = X,
         codeunit "Repro Kit Record Writer" = X,
         codeunit "Repro Kit Relation Reader" = X,
+        codeunit "Repro Kit Value Converter" = X,
         page "Repro Kit Card" = X,
         page "Repro Kit Tables" = X,
         page "Repro Kits" = X;
