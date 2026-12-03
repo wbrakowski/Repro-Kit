@@ -1,0 +1,104 @@
+namespace ReproKit;
+
+page 98512 "Repro Kit Card"
+{
+    Caption = 'Repro Kit';
+    ApplicationArea = All;
+    PageType = Card;
+    SourceTable = "Repro Kit";
+    UsageCategory = None;
+
+    layout
+    {
+        area(Content)
+        {
+            group(General)
+            {
+                Caption = 'General';
+
+                field("Code"; Rec."Code")
+                {
+                }
+                field(Description; Rec.Description)
+                {
+                }
+                field(Status; Rec.Status)
+                {
+                }
+                field("Root Table ID"; Rec."Root Table ID")
+                {
+                }
+                field("Root Table Caption"; Rec."Root Table Caption")
+                {
+                }
+                field("Root Filter"; Rec."Root Filter")
+                {
+                    trigger OnAssistEdit()
+                    begin
+                        EditRootFilter();
+                    end;
+                }
+                field("Small Table Limit"; Rec."Small Table Limit")
+                {
+                }
+            }
+            group(Company)
+            {
+                Caption = 'Company';
+
+                field("Company Name"; Rec."Company Name")
+                {
+                }
+                field(Keep; Rec.Keep)
+                {
+                }
+                field("Delete After"; Rec."Delete After")
+                {
+                }
+            }
+            part(Tables; "Repro Kit Tables")
+            {
+                SubPageLink = "Kit Code" = field("Code");
+            }
+        }
+    }
+
+    actions
+    {
+        area(Processing)
+        {
+            action(CollectAndPreview)
+            {
+                Caption = 'Collect and Preview';
+                ToolTip = 'Collects the records the kit needs and shows which tables they belong to. Nothing is copied.';
+                Image = Calculate;
+
+                trigger OnAction()
+                var
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    ReproKitMgt.Collect(Rec);
+                    CurrPage.Update(false);
+                end;
+            }
+        }
+        area(Promoted)
+        {
+            actionref(CollectAndPreview_Promoted; CollectAndPreview)
+            {
+            }
+        }
+    }
+
+    local procedure EditRootFilter()
+    var
+        FilterPageBuilder: FilterPageBuilder;
+    begin
+        Rec.TestField("Root Table ID");
+        FilterPageBuilder.AddTable(Rec."Root Table Caption", Rec."Root Table ID");
+        if Rec."Root Filter" <> '' then
+            FilterPageBuilder.SetView(Rec."Root Table Caption", Rec."Root Filter");
+        if FilterPageBuilder.RunModal() then
+            Rec."Root Filter" := CopyStr(FilterPageBuilder.GetView(Rec."Root Table Caption", false), 1, MaxStrLen(Rec."Root Filter"));
+    end;
+}
