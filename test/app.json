@@ -1,0 +1,52 @@
+{
+  "id": "a4c8e1d7-2b93-4f06-b5a8-6e3d9f2c1b70",
+  "name": "Repro Kit Tests",
+  "publisher": "Waldemar Brakowski",
+  "version": "0.1.0.0",
+  "brief": "",
+  "description": "",
+  "privacyStatement": "",
+  "EULA": "",
+  "help": "",
+  "url": "",
+  "logo": "",
+  "dependencies": [
+    {
+      "id": "3b7d2f4e-9a61-4c58-8e2d-5f1a7c0b9d34",
+      "name": "Repro Kit",
+      "publisher": "Waldemar Brakowski",
+      "version": "0.1.0.0"
+    },
+    {
+      "id": "dd0be2ea-f733-4d65-bb34-a28f4624fb14",
+      "name": "Library Assert",
+      "publisher": "Microsoft",
+      "version": "29.0.0.0"
+    },
+    {
+      "id": "e7320ebb-08b3-4406-b1ec-b4927d3e280b",
+      "name": "Any",
+      "publisher": "Microsoft",
+      "version": "29.0.0.0"
+    }
+  ],
+  "screenshots": [],
+  "platform": "29.0.0.0",
+  "application": "29.0.0.0",
+  "idRanges": [
+    {
+      "from": 98600,
+      "to": 98649
+    }
+  ],
+  "resourceExposurePolicy": {
+    "allowDebugging": true,
+    "allowDownloadingSource": true,
+    "includeSourceInSymbolFile": true
+  },
+  "runtime": "18.0",
+  "features": [
+    "NoImplicitWith"
+  ],
+  "target": "Cloud"
+}

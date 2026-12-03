@@ -1,0 +1,17 @@
+# Editor settings (launch.json holds local server names)
+app/.vscode
+test/.vscode
+# Symbols and caches
+.alpackages/
+.alcache/
+.altemplates/
+.snapshots/
+.coverage/
+# Project output
+app/*.app
+test/*.app
+# Windows
+Thumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk

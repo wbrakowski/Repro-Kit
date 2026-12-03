@@ -1,0 +1,40 @@
+{
+  "id": "3b7d2f4e-9a61-4c58-8e2d-5f1a7c0b9d34",
+  "name": "Repro Kit",
+  "publisher": "Waldemar Brakowski",
+  "version": "0.1.0.0",
+  "brief": "Copies a record together with everything it needs into a new company, so a scenario can be reproduced elsewhere.",
+  "description": "",
+  "privacyStatement": "",
+  "EULA": "",
+  "help": "",
+  "url": "",
+  "logo": "",
+  "dependencies": [],
+  "internalsVisibleTo": [
+    {
+      "id": "a4c8e1d7-2b93-4f06-b5a8-6e3d9f2c1b70",
+      "name": "Repro Kit Tests",
+      "publisher": "Waldemar Brakowski"
+    }
+  ],
+  "screenshots": [],
+  "platform": "29.0.0.0",
+  "application": "29.0.0.0",
+  "idRanges": [
+    {
+      "from": 98500,
+      "to": 98599
+    }
+  ],
+  "resourceExposurePolicy": {
+    "allowDebugging": true,
+    "allowDownloadingSource": true,
+    "includeSourceInSymbolFile": true
+  },
+  "runtime": "18.0",
+  "features": [
+    "NoImplicitWith"
+  ],
+  "target": "Cloud"
+}
