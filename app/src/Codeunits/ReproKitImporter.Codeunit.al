@@ -158,6 +158,7 @@ codeunit 98523 "Repro Kit Importer"
         TableID: Integer;
         Inserted: Integer;
         SkippedFields: Integer;
+        FirstError: Text;
     begin
         TableID := Json.GetInteger(TableJson, 'id');
         ReproKitTable.Init();
@@ -180,9 +181,11 @@ codeunit 98523 "Repro Kit Importer"
         if SkippedFields > 0 then
             ReproKitTable."Skip Reason" := CopyStr(StrSubstNo(FieldsSkippedTxt, SkippedFields), 1, MaxStrLen(ReproKitTable."Skip Reason"));
         RecordsJson := ReadRecords(Json.GetText(TableJson, 'file'));
-        Inserted := WriteTable(TableID, ReproKit."Company Name", RecordsJson, FieldNos);
+        Inserted := WriteTable(TableID, ReproKit."Company Name", RecordsJson, FieldNos, FirstError);
         ReproKitTable."No. of Copied Records" := Inserted;
         ReproKitTable."No. of Failed Records" := RecordsJson.Count() - Inserted;
+        if FirstError <> '' then
+            ReproKitTable."Skip Reason" := CopyStr(FirstError, 1, MaxStrLen(ReproKitTable."Skip Reason"));
         ReproKitTable.Insert(false);
         exit(Inserted);
     end;
@@ -214,7 +217,7 @@ codeunit 98523 "Repro Kit Importer"
     end;
 
     // One failing record must not take the rest of the table with it, so a failed table is retried record by record.
-    local procedure WriteTable(TableID: Integer; TargetCompanyName: Text[30]; RecordsJson: JsonArray; FieldNos: List of [Integer]) Inserted: Integer
+    local procedure WriteTable(TableID: Integer; TargetCompanyName: Text[30]; RecordsJson: JsonArray; FieldNos: List of [Integer]; var FirstError: Text) Inserted: Integer
     var
         Writer: Codeunit "Repro Kit Import Writer";
         SingleRecord: JsonArray;
@@ -232,7 +235,10 @@ codeunit 98523 "Repro Kit Importer"
             Clear(Writer);
             Writer.SetData(TableID, TargetCompanyName, SingleRecord, FieldNos);
             if Writer.Run() then
-                Inserted += Writer.GetInserted();
+                Inserted += Writer.GetInserted()
+            else
+                if FirstError = '' then
+                    FirstError := GetLastErrorText();
         end;
     end;
 

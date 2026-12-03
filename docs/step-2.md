@@ -68,6 +68,14 @@ Not covered: real transfer between two environments (done by hand, see below), p
 
 Export a kit for one sales order from the demo company, delete its repro company, import the file again, open the sales order in the new company and release it. Then check with a second container (another BC version if one is at hand) that the import blocks as designed. Add what fails or differs to `concept.md` ("Still open" and "Known Limits").
 
+Result (done in the web client with two containers, BC 29.1 DE both): the kit exported in the second container (432 tables, 16,741 records) was imported in the first one into `REPRO-EXP1` (432 tables, 16,679 records). The company opens, the sales orders and the customer statistics are there, a sales order can be released. The 62 missing records are all in the table "Expense" (6900), see "Known Limits" in `concept.md`. A second import of the same file is blocked while the kit still has its company. The check against another major version was covered by the unit test only, no second BC version was at hand.
+
+## Deviations from this Work Order
+
+- "Import from File" exists on the list only, "Export to File" on the list and on the card.
+- The manifest also has `reason` and `truncated` per table, so the register of the importing side shows the same reasons as the source.
+- The first write error of a table is stored in "Skip Reason" of its kit table line.
+
 ## Not in This Step
 
 Findings page, neutralizing, user mapping, rules, anonymization, importing into existing companies, an interface for scripts or agents. Do not add them early.
