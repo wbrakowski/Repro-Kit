@@ -230,12 +230,17 @@ codeunit 98506 "Repro Kit Collector"
             TempKitRecord.Modify();
             ProcessRecord(WorkRecord."Table ID", WorkRecord."Record System Id");
             ProcessedRecords += 1;
-            if GuiAllowed() and (CurrentDateTime() - LastUpdate > 300) then begin
-                Window.Update(1, ProcessedRecords);
-                Window.Update(2, RecordCount);
-                LastUpdate := CurrentDateTime();
-            end;
+            UpdateProgress();
         end;
+    end;
+
+    local procedure UpdateProgress()
+    begin
+        if not GuiAllowed() or (CurrentDateTime() - LastUpdate < 300) then
+            exit;
+        Window.Update(1, ProcessedRecords);
+        Window.Update(2, RecordCount);
+        LastUpdate := CurrentDateTime();
     end;
 
     local procedure ProcessRecord(TableID: Integer; SystemId: Guid)
@@ -258,6 +263,7 @@ codeunit 98506 "Repro Kit Collector"
     begin
         Reader.GetReferenceFields(SourceRef.Number(), FieldNos);
         foreach FieldNo in FieldNos do begin
+            UpdateProgress();
             if not Reader.FindRelatedRecord(SourceRef, FieldNo, TargetRef) then
                 continue;
             if IsTakenCompletely(TargetRef.Number()) then
@@ -301,6 +307,7 @@ codeunit 98506 "Repro Kit Collector"
     begin
         repeat
             Examined += 1;
+            UpdateProgress();
             if (Examined > RelationStepLimit) or (RecordCount >= KitLimit) then begin
                 MarkTruncated(ChildRef.Number());
                 exit;
@@ -340,6 +347,7 @@ codeunit 98506 "Repro Kit Collector"
     begin
         PendingKeys := PendingDetails.Keys();
         foreach PendingKey in PendingKeys do begin
+            UpdateProgress();
             Parts := PendingKey.Split('|');
             Evaluate(TableID, Parts.Get(1));
             Evaluate(SystemId, Parts.Get(2));
