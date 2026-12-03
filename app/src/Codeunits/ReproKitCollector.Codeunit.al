@@ -18,6 +18,7 @@ codeunit 98506 "Repro Kit Collector"
         RootTableID: Integer;
         RecordCount: Integer;
         ProcessedRecords: Integer;
+        LastUpdate: DateTime;
         NoRootTableErr: Label 'Choose the table of the record the kit starts from.';
         NoRootFilterErr: Label 'Set a filter that selects the records the kit starts from.';
         NoRootRecordErr: Label 'No record matches the filter of the kit.';
@@ -121,7 +122,6 @@ codeunit 98506 "Repro Kit Collector"
         Records: Integer;
         TablesTotal: Integer;
         TablesRead: Integer;
-        ProgressStep: Integer;
         IsEntryTable: Boolean;
         CanRead: Boolean;
     begin
@@ -130,14 +130,18 @@ codeunit 98506 "Repro Kit Collector"
         TableMetadata.SetFilter(ID, '<%1', 2000000000);
         TableMetadata.SetFilter(ObsoleteState, '<>%1', TableMetadata.ObsoleteState::Removed);
         TablesTotal := TableMetadata.Count();
-        ProgressStep := TablesTotal div 100 + 1;
-        if GuiAllowed() then
+        if GuiAllowed() then begin
             Window.Open(ProgressTxt);
+            Window.Update(1, 0);
+            LastUpdate := CurrentDateTime();
+        end;
         if TableMetadata.FindSet() then
             repeat
                 TablesRead += 1;
-                if GuiAllowed() and (TablesRead mod ProgressStep = 0) then
+                if GuiAllowed() and (CurrentDateTime() - LastUpdate > 300) then begin
                     Window.Update(1, 10000 * TablesRead div TablesTotal);
+                    LastUpdate := CurrentDateTime();
+                end;
                 if IsDimensionSetTable(TableMetadata.ID) then
                     continue;
                 Clear(Records);
@@ -200,8 +204,12 @@ codeunit 98506 "Repro Kit Collector"
     local procedure FollowRelations()
     begin
         ProcessedRecords := 0;
-        if GuiAllowed() then
+        if GuiAllowed() then begin
             Window.Open(FollowingTxt);
+            Window.Update(1, 0);
+            Window.Update(2, RecordCount);
+            LastUpdate := CurrentDateTime();
+        end;
         repeat
             ProcessWorkList();
         until not ResolvePending();
@@ -221,9 +229,10 @@ codeunit 98506 "Repro Kit Collector"
             TempKitRecord.Modify();
             ProcessRecord(WorkRecord."Table ID", WorkRecord."Record System Id");
             ProcessedRecords += 1;
-            if GuiAllowed() and (ProcessedRecords mod 10 = 0) then begin
+            if GuiAllowed() and (CurrentDateTime() - LastUpdate > 300) then begin
                 Window.Update(1, ProcessedRecords);
                 Window.Update(2, RecordCount);
+                LastUpdate := CurrentDateTime();
             end;
         end;
     end;

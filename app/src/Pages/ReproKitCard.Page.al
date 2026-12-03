@@ -1,6 +1,7 @@
 namespace ReproKit;
 
 using Microsoft.Utilities;
+using System.Utilities;
 
 page 98512 "Repro Kit Card"
 {
@@ -94,6 +95,55 @@ page 98512 "Repro Kit Card"
                     CurrPage.Update(false);
                 end;
             }
+            action(CreateCompany)
+            {
+                Caption = 'Create Company';
+                ToolTip = 'Creates a new company and copies the records of the kit into it.';
+                Image = Copy;
+
+                trigger OnAction()
+                var
+                    ConfirmManagement: Codeunit "Confirm Management";
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    if not ConfirmManagement.GetResponseOrDefault(StrSubstNo(CreateCompanyQst, Rec.Code), false) then
+                        exit;
+                    ReproKitMgt.CreateCompany(Rec);
+                    CurrPage.Update(false);
+                end;
+            }
+            action(OpenCompany)
+            {
+                Caption = 'Open Company';
+                ToolTip = 'Opens the company of the kit in the web client.';
+                Image = Company;
+
+                trigger OnAction()
+                begin
+                    Rec.TestField("Company Name");
+                    Hyperlink(GetUrl(ClientType::Web, Rec."Company Name"));
+                end;
+            }
+            action(DeleteCompany)
+            {
+                Caption = 'Delete Company';
+                ToolTip = 'Deletes the company of the kit with all its data.';
+                Image = Delete;
+
+                trigger OnAction()
+                var
+                    ConfirmManagement: Codeunit "Confirm Management";
+                    ReproKitMgt: Codeunit "Repro Kit Mgt.";
+                begin
+                    Rec.TestField("Company Name");
+                    if not ConfirmManagement.GetResponseOrDefault(StrSubstNo(DeleteCompanyQst, Rec."Company Name"), false) then
+                        exit;
+                    if not ConfirmManagement.GetResponseOrDefault(StrSubstNo(DeleteCompanyAgainQst, Rec."Company Name"), false) then
+                        exit;
+                    ReproKitMgt.DeleteCompany(Rec);
+                    CurrPage.Update(false);
+                end;
+            }
         }
         area(Promoted)
         {
@@ -103,10 +153,22 @@ page 98512 "Repro Kit Card"
             actionref(CollectAndPreview_Promoted; CollectAndPreview)
             {
             }
+            actionref(CreateCompany_Promoted; CreateCompany)
+            {
+            }
+            actionref(OpenCompany_Promoted; OpenCompany)
+            {
+            }
+            actionref(DeleteCompany_Promoted; DeleteCompany)
+            {
+            }
         }
     }
 
     var
+        CreateCompanyQst: Label 'Create a company for the kit %1 and copy the records into it?', Comment = '%1=kit code';
+        DeleteCompanyQst: Label 'Delete the company %1 with all its data?', Comment = '%1=company name';
+        DeleteCompanyAgainQst: Label 'The company %1 and all its data will be lost. Do you really want to delete it?', Comment = '%1=company name';
         NoListPageErr: Label 'There is no list page for the table %1.', Comment = '%1=table caption';
 
     local procedure ChooseRootRecord()
