@@ -41,6 +41,35 @@ codeunit 98613 "Repro Kit Card Test"
         Assert.IsFalse(Library.InKit(TempReproKitRecord, FirstHeader), 'Another record was taken.');
     end;
 
+    [Test]
+    [HandlerFunctions('ListShowsOnlySecondHeader')]
+    procedure ChooseRecordStartsFromTheRootFilter()
+    var
+        FirstHeader: Record "Repro Test Header";
+        SecondHeader: Record "Repro Test Header";
+        ReproKit: Record "Repro Kit";
+        ReproKitCard: TestPage "Repro Kit Card";
+    begin
+        Library.ClearData();
+        FirstHeader := Library.CreateHeader('H1');
+        SecondHeader := Library.CreateHeader('H2');
+        ReproKit := Library.CreateKit('T1', SecondHeader, 0);
+
+        ReproKitCard.OpenEdit();
+        ReproKitCard.GoToRecord(ReproKit);
+        ReproKitCard.ChooseRecord.Invoke();
+        ReproKitCard.Close();
+    end;
+
+    [ModalPageHandler]
+    procedure ListShowsOnlySecondHeader(var HeaderList: TestPage "Repro Test Header List")
+    begin
+        HeaderList.First();
+        Assert.AreEqual('H2', HeaderList.Code.Value(), 'The list ignores the root filter.');
+        Assert.IsFalse(HeaderList.Next(), 'The list shows more than the filtered record.');
+        HeaderList.Cancel().Invoke();
+    end;
+
     [ModalPageHandler]
     procedure ChooseSecondHeader(var HeaderList: TestPage "Repro Test Header List")
     begin

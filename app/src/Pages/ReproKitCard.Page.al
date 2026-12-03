@@ -72,7 +72,7 @@ page 98512 "Repro Kit Card"
             action(ChooseRecord)
             {
                 Caption = 'Choose Record';
-                ToolTip = 'Chooses the record the kit starts from in the list of the root table and sets the root filter to it.';
+                ToolTip = 'Chooses the record the kit starts from in the list of the root table and sets the root filter to it. A filter already set in Root Filter, for example on the document type, narrows the list.';
                 Image = SelectEntries;
 
                 trigger OnAction()
@@ -122,6 +122,8 @@ page 98512 "Repro Kit Card"
         if ListPageID = 0 then
             Error(NoListPageErr, Rec."Root Table Caption");
         RootRef.Open(Rec."Root Table ID");
+        if Rec."Root Filter" <> '' then
+            RootRef.SetView(Rec."Root Filter");
         RootRefVariant := RootRef;
         if Page.RunModal(ListPageID, RootRefVariant) <> Action::LookupOK then
             exit;
