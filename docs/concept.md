@@ -83,6 +83,7 @@ Still open:
 - First interactive sign-in to a repro company in the web client (does company initialization run and leave the copied setup alone?). Check manually in step 1.
 - Company creation inside a rolled-back test: the container test runner could not connect, not verified. The integration test in step 1 uses `AutoCommit` and cleans up itself.
 - Real Business Central online: permissions of a normal user for creating and deleting a company (the standard page requires SUPER for some actions) and for inserting into ledger tables. Needed from step 5.
+- Small bug fix, later: records that other apps reject on insert (found: table "Expense" 6900, 62 of 72 records with status Released are refused, copy and import). Idea: insert with the accepted status first and set the real status afterwards, per table. Only the first error text per table is kept, so a full list of affected tables needs a census over a bigger kit.
 
 ## Known Limits (must be shown, not hidden)
 
