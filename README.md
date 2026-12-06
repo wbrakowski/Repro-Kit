@@ -25,6 +25,8 @@ The environments do not have to match. Another Business Central version, another
 3. Choose **Create Company**. A company named `REPRO-` plus the kit code is created and the records are copied into it.
 4. Choose **Open Company** to work in it, and **Delete Company** when you are done. Only companies created by Repro Kit can be deleted.
 
+![A new kit for a sales order](docs/images/01-kit-card.png)
+
 ![A collected kit with its tables](docs/images/02-kit-collected.png)
 
 ![The progress dialog while the kit is collected](docs/images/08-collect-progress.png)
@@ -39,14 +41,14 @@ Creating and deleting companies is refused in a Business Central online producti
 
 ### Between two environments
 
-1. In the source environment open the kit and choose **Export to File** (in the action menu behind the three dots). The browser downloads `<code>.reprokit`.
+1. In the source environment open the kit and choose **Export to File**. The browser downloads `<code>.reprokit`.
 2. In the target environment open **Repro Kits** and choose **Import from File**.
 
-![Import from File in the action menu](docs/images/03-import-menu.png)
+![Import from File in the kit list](docs/images/03-import-menu.png)
 
 3. Repro Kit checks the file against the target environment before anything is written. Everything that differs is a warning: another Business Central version or country, apps that are missing or have another version, tables and fields that do not exist here or have another type. The affected parts are skipped and counted. Only a kit code that is already in use with a company blocks the import.
 
-![The import check with two warnings](docs/images/04-import-check.png)
+![The import check. Here the kit exists in the register without a company, so its entry is replaced](docs/images/04-import-check.png)
 
 4. After you confirm, a new company `REPRO-<code>` is created and the records are imported table by table.
 
@@ -54,7 +56,7 @@ Creating and deleting companies is refused in a Business Central online producti
 
 ![The register after the import](docs/images/06-imported.png)
 
-5. Open the company. The data is there, and the document behaves like in the source, here a released sales order with the customer statistics.
+5. Open the company. The data is there, and the document behaves like in the source, here a sales order with the customer statistics.
 
 ![The imported sales order in the new company](docs/images/07-new-company.png)
 
