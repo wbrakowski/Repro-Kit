@@ -132,17 +132,56 @@ codeunit 98616 "Repro Importer Test"
     end;
 
     [Test]
-    procedure OtherMajorVersionBlocks()
+    procedure OtherMajorVersionOnlyWarns()
     var
         CheckLines: Record "Repro Kit Check Line" temporary;
         Compatibility: Codeunit "Repro Kit Compatibility";
         Manifest: JsonObject;
     begin
+        Cleanup();
         Manifest.ReadFrom('{"formatVersion":"1","kitCode":"TEST-VER","apps":[{"id":"437dbf0e-84ff-417a-965d-ed2bb9650972","name":"Base Application","publisher":"Microsoft","version":"1.0.0.0"}]}');
 
         Compatibility.Check(Manifest, CheckLines);
 
-        Assert.IsTrue(Compatibility.HasBlockingLines(CheckLines), 'A different major version did not block.');
+        Assert.IsFalse(Compatibility.HasBlockingLines(CheckLines), 'A different major version blocked the import.');
+        CheckLines.SetRange(Severity, CheckLines.Severity::Warning);
+        Assert.AreEqual(1, CheckLines.Count(), 'The different major version is not reported.');
+    end;
+
+    [Test]
+    procedure MissingAppAndOtherAppVersionOnlyWarn()
+    var
+        CheckLines: Record "Repro Kit Check Line" temporary;
+        Compatibility: Codeunit "Repro Kit Compatibility";
+        Manifest: JsonObject;
+    begin
+        Cleanup();
+        Manifest.ReadFrom('{"formatVersion":"1","kitCode":"TEST-APPS","apps":['
+            + '{"id":"11111111-2222-3333-4444-555555555555","name":"Missing App","publisher":"Somebody","version":"1.0.0.0"},'
+            + '{"id":"3b7d2f4e-9a61-4c58-8e2d-5f1a7c0b9d34","name":"Repro Kit","publisher":"Waldemar Brakowski","version":"0.0.0.1"}]}');
+
+        Compatibility.Check(Manifest, CheckLines);
+
+        Assert.IsFalse(Compatibility.HasBlockingLines(CheckLines), 'A missing app or another app version blocked the import.');
+        CheckLines.SetRange(Severity, CheckLines.Severity::Warning);
+        Assert.AreEqual(2, CheckLines.Count(), 'The missing app and the other app version are not both reported.');
+    end;
+
+    [Test]
+    procedure OtherFieldTypeOnlyWarns()
+    var
+        CheckLines: Record "Repro Kit Check Line" temporary;
+        Compatibility: Codeunit "Repro Kit Compatibility";
+        Manifest: JsonObject;
+    begin
+        Cleanup();
+        Manifest.ReadFrom(StrSubstNo('{"formatVersion":"1","kitCode":"TEST-TYPE","tables":[{"id":%1,"name":"Header","records":1,"fields":[{"no":1,"type":"Decimal"}]}]}', Database::"Repro Test Header"));
+
+        Compatibility.Check(Manifest, CheckLines);
+
+        Assert.IsFalse(Compatibility.HasBlockingLines(CheckLines), 'A field with another type blocked the import.');
+        CheckLines.SetRange(Severity, CheckLines.Severity::Warning);
+        Assert.AreEqual(1, CheckLines.Count(), 'The field with another type is not reported.');
     end;
 
     [Test]

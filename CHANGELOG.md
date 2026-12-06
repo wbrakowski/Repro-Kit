@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Import is not restricted to the same version
+
+- A kit file from another Business Central version now imports with a warning instead of being blocked. Missing apps, other app versions, missing tables and fields or other field types were warnings already. Only a kit code that is in use with a company blocks.
+- MIT license, description and URL in app.json, README focused on reproducing errors from QA or production in a local container.
+- New tests for the check (other version, missing app, other field type) and for the log, 41 tests.
+
 ### Collect in sessions of their own
 
 - Collect, Export and Create Company collect in a background session. The web client session only waits and shows the current step, so a collection that stops no longer ends the user session.

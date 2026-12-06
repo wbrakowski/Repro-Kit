@@ -44,8 +44,8 @@ Export
 Import
 1. The user picks a file (`UploadIntoStream`). Errors for: not a zip, no manifest, unknown format version.
 2. Compatibility check, shown in the check page:
-   - **Blocks**: a different Business Central major version; the kit code is used by another kit with a company; production check as in step 1.
-   - **Warns**: country differs, an app of the manifest is missing or has another version, a table or field of the file does not exist in the target. Those tables and fields are skipped and counted.
+   - **Blocks**: the kit code is used by another kit with a company; production check as in step 1.
+   - **Warns**: a different Business Central version, country differs, an app of the manifest is missing or has another version, a table or field of the file does not exist in the target. Those tables and fields are skipped and counted.
 3. After confirmation: create the register entry (Origin Imported, new Kit Id), create the company with the step 1 code (name `REPRO-<kit code>`, marker), write the records table by table with a commit per table. Count written, skipped and failed records per table in `Repro Kit Table`.
 4. Status `Company Created`. Same delete rules as in step 1.
 
@@ -58,7 +58,7 @@ Value converter (no database needed)
 Export and import
 - Export of a small kit: manifest lists the tables, the number of records per file matches the register.
 - Import into a new company in the same environment (the container has one environment only): records equal the source, `SystemId` equal, DateFormula and Duration equal. Uses `[TransactionModel(TransactionModel::AutoCommit)]`, removes a leftover `REPRO-TEST...` company at the start, deletes its company at the end.
-- A manifest with a different major version blocks.
+- A manifest with a different major version only warns.
 - A file with an unknown table or field: skipped and counted, rest imported.
 - Not a zip and a zip without manifest: own error texts.
 
