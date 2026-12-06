@@ -175,6 +175,9 @@ page 98512 "Repro Kit Card"
             actionref(CreateCompany_Promoted; CreateCompany)
             {
             }
+            actionref(ExportToFile_Promoted; ExportToFile)
+            {
+            }
             actionref(OpenCompany_Promoted; OpenCompany)
             {
             }

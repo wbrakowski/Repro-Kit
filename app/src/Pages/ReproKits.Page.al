@@ -195,10 +195,19 @@ page 98511 "Repro Kits"
             actionref(CreateCompany_Promoted; CreateCompany)
             {
             }
+            actionref(ExportToFile_Promoted; ExportToFile)
+            {
+            }
+            actionref(ImportFromFile_Promoted; ImportFromFile)
+            {
+            }
             actionref(OpenCompany_Promoted; OpenCompany)
             {
             }
             actionref(DeleteCompany_Promoted; DeleteCompany)
+            {
+            }
+            actionref(ShowLog_Promoted; ShowLog)
             {
             }
         }
