@@ -13,11 +13,19 @@ You pick a record, for example a sales order that behaves strangely. Repro Kit c
 ### In one environment
 
 1. Open **Repro Kits** and choose **New Kit**. Enter a code, the table of the record and a filter that selects at most 50 records. **Choose Record** lets you pick the root record from the list of the root table.
-2. Choose **Collect and Preview**. The page lists every table with the number of records and the reason (root, reference, detail, small table, dimension set, skipped).
+2. Choose **Collect and Preview**. The collection runs in a session of its own and the dialog shows the current step. The page then lists every table with the number of records and the reason (root, reference, detail, small table, dimension set, skipped).
 3. Choose **Create Company**. A company named `REPRO-` plus the kit code is created and the records are copied into it.
 4. Choose **Open Company** to work in it, and **Delete Company** when you are done. Only companies created by Repro Kit can be deleted.
 
 ![A collected kit with its tables](docs/images/02-kit-collected.png)
+
+![The progress dialog while the kit is collected](docs/images/08-collect-progress.png)
+
+If tables could not be read, a message tells how many and why: no read permission, or the session that read the table stopped. These tables are not part of the kit and show the reason Skipped in the preview.
+
+**Show Log** in the list shows the steps of the last collection. After a failed collection the last entry shows where it stopped.
+
+![The log of a collection](docs/images/09-log.png)
 
 Creating and deleting companies is refused in a Business Central online production environment.
 
@@ -51,6 +59,8 @@ A zip file with `manifest.json` and one JSON file per table. The manifest record
 ## Known limits
 
 - Records that another app rejects on insert are not imported. The number is shown per table in the kit table lines, with the first error text in **Skip Reason**. Example: the table `Expense` of the Expense Management app refuses expenses whose report is already released.
+- Tables that cannot be read are skipped, for example without read permission, or tables of an app whose session stops when the table is opened. The kit lists them with the reason Skipped, their data is missing in the kit.
+- A child table is only searched when the relation field is the first field of a key. Other child tables are not scanned and are logged as skipped.
 - Not copied: users, permissions, secrets in isolated storage, tables without company scope, media, ledgers and therefore inventory and balances.
 - Apps missing in the target lose their tables, fields and logic. The import check lists them.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
@@ -72,6 +82,7 @@ The full list is in [docs/concept.md](docs/concept.md).
 - Namespace `ReproKit`
 - No dependencies besides the Microsoft base application
 - Tested in the web client with Business Central 29.1 containers (German), including an environment with many third-party apps
+- Collecting starts background sessions (`StartSession`), which needs a Business Central environment that allows them. In a test run, sessions are not possible: the test app switches to the calling session through the event `OnBeforeCollect`.
 
 ## Repository layout
 
