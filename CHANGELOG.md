@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0.0 (2026-12-06)
+
+First public version. The compiled app is in the repository root. The sections below follow the order of development, newest first.
 
 ### Import is not restricted to the same version
 
@@ -21,7 +23,7 @@
 ### Step 2: kit file
 
 - Action **Export to File** (list and card) writes a `.reprokit` zip with a manifest and one JSON file per table.
-- Action **Import from File** (list) checks the file against the environment, creates a new `REPRO-` company and imports the records. Blocking: another major version of the base application, a kit that already has a company. Warnings: other country, apps with another version or missing, missing tables and fields (skipped and counted).
+- Action **Import from File** (list) checks the file against the environment, creates a new `REPRO-` company and imports the records. Blocking: a kit that already has a company. Warnings: other version (blocking at first, see above), other country, apps with another version or missing, missing tables and fields (skipped and counted).
 - Origin (collected or imported) and source environment in the register.
 - The first write error of a table is kept in **Skip Reason**, the number of rejected records in **No. of Failed Records**.
 - An imported kit cannot be collected, exported or created again from local data. The actions are switched off for it and refuse with a clear text.

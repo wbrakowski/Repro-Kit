@@ -16,6 +16,23 @@ The environments do not have to match. Another Business Central version, another
 
 **Important:** use at your own risk, without warranty (see [LICENSE](LICENSE)). A kit file contains real data of the source environment. Handle it like the data itself.
 
+## Installation
+
+The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.1.0.0.app` (Business Central 29.0 or later).
+
+- Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file.
+- On-premises with PowerShell:
+
+```powershell
+Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.1.0.0.app" -SkipVerification
+Sync-NAVApp -ServerInstance BC -Name "Repro Kit"
+Install-NAVApp -ServerInstance BC -Name "Repro Kit"
+```
+
+Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect and preview only, no companies).
+
+Install it in every environment that takes part: where the error occurs and where you want to reproduce it. To build it yourself, open `Repro-Kit.code-workspace` in VS Code with the AL Language extension. The app in `test` is only needed for development.
+
 ## How to use it
 
 ### In one environment
@@ -96,6 +113,7 @@ The full list is in [docs/concept.md](docs/concept.md).
 
 ## Repository layout
 
+- `Waldemar Brakowski_Repro Kit_0.1.0.0.app`: the compiled app
 - `app/`: the extension
 - `test/`: automated tests (AL Test Toolkit)
 - `docs/`: concept and the screenshots used here
