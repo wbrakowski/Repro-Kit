@@ -14,7 +14,7 @@ Main audience: normal users in the web client. An interface for scripts or AI ag
 | Setup and master data | **Size rule**: every company table with at most N records (default 2,000) is copied completely. | No classification of setup tables needed. Posting setups, G/L accounts, number series and app setups are included automatically, and so is data that code reads with `Get` on fixed codes, which table relations cannot find. |
 | Large tables | **Relation rule**: starting from the chosen records, follow table relations (see "Collecting"). | Brings the customer, the items and their details without copying the whole table. |
 | Ledgers and history | Not copied by default. This follows from the relation rule (entry tables are no detail tables) plus an exclusion in the size rule. Opt-in packs later. | A partial ledger is inconsistent by nature. |
-| Environment | Not copied but recorded in a manifest (BC version, country, installed apps with versions) and compared before import. A different major version blocks the import. | Upgrade code does not run for imported data. |
+| Environment | Not copied but recorded in a manifest (BC version, country, installed apps with versions) and compared before import. Differences only warn: the import is not restricted to the same version. | Upgrade code does not run for imported data. |
 | Product | Own app, own repository, target Cloud (also runs on-premises), id range 98500-98599. | Collecting must be installable where the problem occurs, including production, without bringing deletion features along. |
 | Customer-specific knowledge | Rules as data (later: rule table with file import and export), never in this repository. | The repository is public. |
 

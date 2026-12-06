@@ -14,7 +14,7 @@ codeunit 98522 "Repro Kit Compatibility"
         CannotCreateErr: Label 'The company cannot be created: %1', Comment = '%1=reason';
         KitHasCompanyErr: Label 'The kit %1 already has the company %2.', Comment = '%1=kit code, %2=company name';
         KitIsReplacedMsg: Label 'The kit %1 exists in the register without a company. Its register entry is replaced.', Comment = '%1=kit code';
-        MajorVersionErr: Label 'The file comes from version %1 of Business Central, this environment runs version %2. Kits cannot be imported across major versions.', Comment = '%1=major version of the file, %2=major version here';
+        MajorVersionMsg: Label 'The file comes from version %1 of Business Central, this environment runs version %2. Tables and fields that differ are skipped.', Comment = '%1=major version of the file, %2=major version here';
         CountryMsg: Label 'The file comes from country version %1, this environment is %2.', Comment = '%1=country of the file, %2=country here';
         AppMissingMsg: Label 'The app %1 by %2 is not installed here. Its tables and fields are skipped.', Comment = '%1=app name, %2=publisher';
         AppVersionMsg: Label 'The app %1 has version %2 in the file and version %3 here.', Comment = '%1=app name, %2=version in the file, %3=version here';
@@ -116,7 +116,7 @@ codeunit 98522 "Repro Kit Compatibility"
             if not InstalledApp.FindFirst() then
                 exit;
             if GetMajor(Json.GetText(AppJson, 'version')) <> InstalledApp."Version Major" then
-                AddLine(CheckLines, CheckLines.Severity::Blocking, StrSubstNo(MajorVersionErr, GetMajor(Json.GetText(AppJson, 'version')), InstalledApp."Version Major"));
+                AddLine(CheckLines, CheckLines.Severity::Warning, StrSubstNo(MajorVersionMsg, GetMajor(Json.GetText(AppJson, 'version')), InstalledApp."Version Major"));
             exit;
         end;
     end;
