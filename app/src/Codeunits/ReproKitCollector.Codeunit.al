@@ -10,6 +10,7 @@ codeunit 98506 "Repro Kit Collector"
         TempTableLine: Record "Repro Kit Table" temporary;
         TempKitRecord: Record "Repro Kit Record" temporary;
         Reader: Codeunit "Repro Kit Relation Reader";
+        LogMgt: Codeunit "Repro Kit Log Mgt.";
         Window: Dialog;
         DefaultDimensionTables: List of [Integer];
         PendingDetails: Dictionary of [Text, Integer];
@@ -24,25 +25,172 @@ codeunit 98506 "Repro Kit Collector"
         NoRootRecordErr: Label 'No record matches the filter of the kit.';
         TooManyRootRecordsErr: Label 'The filter matches more than %1 records. Narrow it down.', Comment = '%1=maximum number of records';
         NoReadPermissionTxt: Label 'No permission to read the table.';
+        WorkerStoppedTxt: Label 'The session that read this table stopped. The table is skipped.';
+        SessionErr: Label 'The tables of the company could not be counted in a session of their own.';
         ManyDimensionSetsTxt: Label 'More than %1 rows. All of them are taken so that dimension set ids stay valid.', Comment = '%1=number of rows';
-        ProgressTxt: Label 'Reading the tables of the company...\Tables read: #1#####\Tables in total: #2#####', Locked = true;
+        ProgressTxt: Label 'Reading the tables of the company...\Tables read: #1#####\Tables in total: #2#####\Current table: #3#####', Locked = true;
         FollowingTxt: Label 'Collecting the records the kit needs...\Records processed: #1#######\Records in the kit: #2#######', Locked = true;
         RelationStepLimit: Integer;
         KitLimit: Integer;
         DimensionSetWarningLimit: Integer;
         MaxRootRecords: Integer;
+        Background: Boolean;
+        Inline: Boolean;
+        DiagnosedTables: Integer;
+        SkippedHintTxt: Label 'These tables are not part of the kit:\%1 without read permission\%2 could not be read because the session stopped.\The table list shows them with the reason Skipped.', Comment = '%1=number of tables, %2=number of tables';
+        CollectingTxt: Label 'Collecting the records the kit needs...\Step: #1##########\Table: #2#####', Locked = true;
+        CollectSessionErr: Label 'The collection could not be started in a session of its own.';
+        CollectStoppedErr: Label 'The session that collects the records stopped. The log shows the last step.';
 
     procedure Collect(var ReproKit: Record "Repro Kit")
+    var
+        UseSession: Boolean;
+    begin
+        UseSession := GuiAllowed() and not Background;
+        if UseSession then
+            OnBeforeCollect(UseSession);
+        Inline := not UseSession and not Background;
+        LogMgt.Suppress(Inline);
+        if UseSession then
+            CollectInBackground(ReproKit)
+        else
+            DoCollect(ReproKit);
+    end;
+
+    // Sessions and commits are not possible in a test run, so a test can choose to collect in the calling session.
+    [IntegrationEvent(false, false)]
+    local procedure OnBeforeCollect(var UseSession: Boolean)
+    begin
+    end;
+
+    procedure RunInBackground(var ReproKit: Record "Repro Kit")
+    begin
+        Background := true;
+        LogMgt.Enable();
+        DoCollect(ReproKit);
+        StoreRecords();
+    end;
+
+    // The web client session only waits, so that a stopped collection does not take the user session with it.
+    local procedure CollectInBackground(var ReproKit: Record "Repro Kit")
+    var
+        Run: Record "Repro Kit Run";
+        SessionId: Integer;
+    begin
+        KitCode := ReproKit.Code;
+        if Run.Get(KitCode) then
+            Run.Delete();
+        Run.Init();
+        Run."Kit Code" := KitCode;
+        Run.Insert();
+        Commit();
+        if not StartSession(SessionId, Codeunit::"Repro Kit Collect Worker", CompanyName(), ReproKit) then
+            Error(CollectSessionErr);
+        WaitForRun(Run, SessionId);
+        ReproKit.Get(KitCode);
+        LoadRecords();
+        ShowSkippedHint();
+    end;
+
+    local procedure ShowSkippedHint()
+    var
+        TableLine: Record "Repro Kit Table";
+        NoPermission: Integer;
+        Stopped: Integer;
+    begin
+        TableLine.SetRange("Kit Code", KitCode);
+        TableLine.SetRange(Reason, TableLine.Reason::Skipped);
+        TableLine.SetRange("Skip Reason", NoReadPermissionTxt);
+        NoPermission := TableLine.Count();
+        TableLine.SetRange("Skip Reason", WorkerStoppedTxt);
+        Stopped := TableLine.Count();
+        if (NoPermission > 0) or (Stopped > 0) then
+            Message(SkippedHintTxt, NoPermission, Stopped);
+    end;
+
+    local procedure WaitForRun(var Run: Record "Repro Kit Run"; SessionId: Integer)
+    var
+        LogEntry: Record "Repro Kit Log";
+        Started: DateTime;
+    begin
+        Window.Open(CollectingTxt);
+        Started := CurrentDateTime();
+        repeat
+            Sleep(500);
+            Commit();
+            Run.Get(Run."Kit Code");
+            if Run.Finished then
+                break;
+            if LogEntry.FindLast() then begin
+                Window.Update(1, LogEntry.Message);
+                Window.Update(2, LogEntry."Table ID");
+            end;
+            if CurrentDateTime() - Started > 3600000 then begin
+                StopSession(SessionId);
+                break;
+            end;
+        until not IsSessionActive(SessionId);
+        Window.Close();
+        Run.Get(Run."Kit Code");
+        if Run.Failed then
+            Error(Run."Error Text");
+        if not Run.Finished then
+            Error(CollectStoppedErr);
+        Run.Delete();
+    end;
+
+    local procedure StoreRecords()
+    var
+        WorkRecord: Record "Repro Kit Work Record";
+    begin
+        WorkRecord.SetRange("Kit Code", KitCode);
+        WorkRecord.DeleteAll();
+        TempKitRecord.Reset();
+        if TempKitRecord.FindSet() then
+            repeat
+                WorkRecord.Init();
+                WorkRecord."Kit Code" := KitCode;
+                WorkRecord."Table ID" := TempKitRecord."Table ID";
+                WorkRecord."Record System Id" := TempKitRecord."Record System Id";
+                WorkRecord.Reason := TempKitRecord.Reason;
+                WorkRecord.Insert();
+            until TempKitRecord.Next() = 0;
+    end;
+
+    local procedure LoadRecords()
+    var
+        WorkRecord: Record "Repro Kit Work Record";
+    begin
+        TempKitRecord.Reset();
+        TempKitRecord.DeleteAll();
+        WorkRecord.SetRange("Kit Code", KitCode);
+        if WorkRecord.FindSet() then
+            repeat
+                TempKitRecord.Init();
+                TempKitRecord."Table ID" := WorkRecord."Table ID";
+                TempKitRecord."Record System Id" := WorkRecord."Record System Id";
+                TempKitRecord.Reason := WorkRecord.Reason;
+                TempKitRecord.Processed := true;
+                TempKitRecord.Insert();
+            until WorkRecord.Next() = 0;
+        WorkRecord.DeleteAll();
+    end;
+
+    local procedure DoCollect(var ReproKit: Record "Repro Kit")
     var
         ReproKitTable: Record "Repro Kit Table";
     begin
         Initialize(ReproKit);
+        LogMgt.StartRun();
+        Log(0, 'Collect started');
         CheckRoot(ReproKit);
         AddRootRecords(ReproKit);
         AddDimensionSets();
         if SmallTableLimit > 0 then
             ReadCensus();
+        Log(0, 'Following relations');
         FollowRelations();
+        Log(0, 'Relations followed');
 
         ReproKitTable.SetRange("Kit Code", KitCode);
         ReproKitTable.DeleteAll(false);
@@ -81,6 +229,7 @@ codeunit 98506 "Repro Kit Collector"
         DimensionSetWarningLimit := 100000;
         MaxRootRecords := 50;
         RecordCount := 0;
+        LastUpdate := CurrentDateTime();
         Clear(PendingDetails);
         TempTableLine.Reset();
         TempTableLine.DeleteAll();
@@ -118,46 +267,189 @@ codeunit 98506 "Repro Kit Collector"
 
     local procedure ReadCensus()
     var
-        TableMetadata: Record "Table Metadata";
-        Records: Integer;
-        TablesTotal: Integer;
-        TablesRead: Integer;
-        IsEntryTable: Boolean;
-        CanRead: Boolean;
+        Census: Record "Repro Kit Census";
+        SkippedTables: List of [Integer];
     begin
-        TableMetadata.SetRange(TableType, TableMetadata.TableType::Normal);
-        TableMetadata.SetRange(DataPerCompany, true);
-        TableMetadata.SetFilter(ID, '<%1', 2000000000);
-        TableMetadata.SetFilter(ObsoleteState, '<>%1', TableMetadata.ObsoleteState::Removed);
-        TablesTotal := TableMetadata.Count();
-        if GuiAllowed() then begin
-            Window.Open(ProgressTxt);
-            Window.Update(1, 0);
-            Window.Update(2, TablesTotal);
-            LastUpdate := CurrentDateTime();
-        end;
+        ClearCensus();
+        DiagnosedTables := 0;
+        if CanCommit() then
+            CountInSessions()
+        else
+            CountInline();
+        Census.SetRange("Kit Code", KitCode);
+        Census.SetFilter("Table ID", '<>%1&<>%2', Database::"Dimension Set Entry", Database::"Dimension Set Tree Node");
+        if Census.FindSet() then
+            repeat
+                if Census.Failed then begin
+                    SkippedTables.Add(Census."Table ID");
+                    AddSkippedLine(Census."Table ID", Census."Error Text");
+                end else
+                    if not Census."Can Read" then begin
+                        SkippedTables.Add(Census."Table ID");
+                        AddSkippedLine(Census."Table ID", NoReadPermissionTxt);
+                    end else
+                        TakeTable(Census."Table ID", Census.Records, Census."Is Entry Table");
+            until Census.Next() = 0;
+        Reader.SetSkippedTables(SkippedTables);
+        ClearCensus();
+        Log(0, 'Census finished');
+    end;
+
+    local procedure ClearCensus()
+    var
+        Census: Record "Repro Kit Census";
+        Chunk: Record "Repro Kit Census Chunk";
+    begin
+        Census.SetRange("Kit Code", KitCode);
+        Census.DeleteAll();
+        Chunk.SetRange("Kit Code", KitCode);
+        Chunk.DeleteAll();
+        if CanCommit() then
+            Commit();
+    end;
+
+    local procedure CanCommit(): Boolean
+    begin
+        exit(not Inline);
+    end;
+
+    local procedure ShowProgress(): Boolean
+    begin
+        exit(GuiAllowed() and not Inline);
+    end;
+
+    // A session cannot see uncommitted data, so without a user interface (tests, jobs) the tables are counted in this session.
+    local procedure CountInline()
+    var
+        TableMetadata: Record "Table Metadata";
+        CensusWorker: Codeunit "Repro Kit Census Worker";
+    begin
+        CensusWorker.FilterTables(TableMetadata);
         if TableMetadata.FindSet() then
             repeat
-                TablesRead += 1;
-                if GuiAllowed() and (CurrentDateTime() - LastUpdate > 300) then begin
-                    Window.Update(1, TablesRead);
-                    LastUpdate := CurrentDateTime();
-                end;
-                if IsDimensionSetTable(TableMetadata.ID) then
-                    continue;
-                Clear(Records);
-                Clear(CanRead);
-                Clear(IsEntryTable);
-                if not TryCountRecords(TableMetadata.ID, Records, IsEntryTable, CanRead) then
-                    AddSkippedLine(TableMetadata.ID, CopyStr(GetLastErrorText(), 1, 250))
-                else
-                    if not CanRead then
-                        AddSkippedLine(TableMetadata.ID, NoReadPermissionTxt)
-                    else
-                        TakeTable(TableMetadata.ID, Records, IsEntryTable);
+                CensusWorker.StoreCount(KitCode, TableMetadata.ID, SmallTableLimit);
             until TableMetadata.Next() = 0;
-        if GuiAllowed() then
-            Window.Close();
+    end;
+
+    // The tables are counted in short sessions of their own, so no single session has to read all of them.
+    local procedure CountInSessions()
+    var
+        TableMetadata: Record "Table Metadata";
+        CensusWorker: Codeunit "Repro Kit Census Worker";
+        TableIds: List of [Integer];
+        FirstIndex: Integer;
+        LastIndex: Integer;
+    begin
+        CensusWorker.FilterTables(TableMetadata);
+        if TableMetadata.FindSet() then
+            repeat
+                TableIds.Add(TableMetadata.ID);
+            until TableMetadata.Next() = 0;
+        Window.Open(ProgressTxt);
+        Window.Update(1, 0);
+        Window.Update(2, TableIds.Count());
+        FirstIndex := 1;
+        while FirstIndex <= TableIds.Count() do begin
+            LastIndex := FirstIndex + 199;
+            if LastIndex > TableIds.Count() then
+                LastIndex := TableIds.Count();
+            RunChunk(TableIds.Get(FirstIndex), TableIds.Get(LastIndex));
+            FirstIndex := LastIndex + 1;
+        end;
+        Window.Close();
+    end;
+
+    local procedure RunChunk(FromTableId: Integer; ToTableId: Integer)
+    var
+        Chunk: Record "Repro Kit Census Chunk";
+        Census: Record "Repro Kit Census";
+        SessionId: Integer;
+        Restarts: Integer;
+    begin
+        while FromTableId <= ToTableId do begin
+            Clear(Chunk);
+            Chunk."Kit Code" := KitCode;
+            Chunk."From Table ID" := FromTableId;
+            Chunk."To Table ID" := ToTableId;
+            Chunk."Small Table Limit" := SmallTableLimit;
+            Chunk.Insert();
+            Commit();
+            if not StartSession(SessionId, Codeunit::"Repro Kit Census Worker", CompanyName(), Chunk) then
+                Error(SessionErr);
+            WaitForChunk(Chunk."Entry No.", SessionId);
+            Chunk.Get(Chunk."Entry No.");
+            if Chunk.Finished then
+                exit;
+            // The session ended on this table: it is skipped and a new session takes the rest.
+            Restarts += 1;
+            if (Chunk."Current Table ID" = 0) or (Restarts > 100) then
+                Error(SessionErr);
+            if DiagnosedTables < 3 then begin
+                DiagnosedTables += 1;
+                RunDiagnose(Chunk."Current Table ID");
+            end;
+            if not Census.Get(KitCode, Chunk."Current Table ID") then begin
+                Census.Init();
+                Census."Kit Code" := KitCode;
+                Census."Table ID" := Chunk."Current Table ID";
+                Census.Failed := true;
+                Census."Error Text" := CopyStr(WorkerStoppedTxt, 1, MaxStrLen(Census."Error Text"));
+                Census.Insert();
+                Commit();
+            end;
+            FromTableId := Chunk."Current Table ID" + 1;
+        end;
+    end;
+
+    // Counts the table once more and logs every step, so that the log shows what stops the session.
+    local procedure RunDiagnose(TableID: Integer)
+    var
+        Chunk: Record "Repro Kit Census Chunk";
+        SessionId: Integer;
+    begin
+        Log(TableID, 'diagnose started');
+        Clear(Chunk);
+        Chunk."Kit Code" := KitCode;
+        Chunk."From Table ID" := TableID;
+        Chunk."To Table ID" := TableID;
+        Chunk."Small Table Limit" := SmallTableLimit;
+        Chunk.Diagnose := true;
+        Chunk.Insert();
+        Commit();
+        if StartSession(SessionId, Codeunit::"Repro Kit Census Worker", CompanyName(), Chunk) then
+            WaitForChunk(Chunk."Entry No.", SessionId);
+    end;
+
+    local procedure WaitForChunk(ChunkEntryNo: Integer; SessionId: Integer)
+    var
+        Chunk: Record "Repro Kit Census Chunk";
+        Census: Record "Repro Kit Census";
+        Started: DateTime;
+        LastLoggedTableId: Integer;
+    begin
+        Started := CurrentDateTime();
+        Census.SetRange("Kit Code", KitCode);
+        repeat
+            Sleep(300);
+            Commit();
+            Chunk.Get(ChunkEntryNo);
+            if Chunk.Finished then
+                exit;
+            if Chunk."Current Table ID" <> LastLoggedTableId then begin
+                LastLoggedTableId := Chunk."Current Table ID";
+                Log(LastLoggedTableId, 'counting');
+            end;
+            Window.Update(1, Census.Count());
+            Window.Update(3, Chunk."Current Table ID");
+            if CurrentDateTime() - Started > 600000 then begin
+                StopSession(SessionId);
+                exit;
+            end;
+        until not IsSessionActive(SessionId);
+    end;
+    local procedure Log(TableID: Integer; Description: Text)
+    begin
+        LogMgt.Log(TableID, Description);
     end;
 
     local procedure TakeTable(TableID: Integer; Records: Integer; IsEntryTable: Boolean)
@@ -166,6 +458,11 @@ codeunit 98506 "Repro Kit Collector"
             exit;
         if IsEntryTable or IsExcludedTable(TableID) or (TableID = RootTableID) or (Records > SmallTableLimit) then
             exit;
+        if RecordCount + Records > KitLimit then begin
+            MarkTruncated(TableID);
+            exit;
+        end;
+        Log(TableID, StrSubstNo('Take all %1 records', Records));
         TakeAll(TableID, "Repro Kit Reason"::"Small Table");
     end;
 
@@ -205,7 +502,7 @@ codeunit 98506 "Repro Kit Collector"
     local procedure FollowRelations()
     begin
         ProcessedRecords := 0;
-        if GuiAllowed() then begin
+        if ShowProgress() then begin
             Window.Open(FollowingTxt);
             Window.Update(1, 0);
             Window.Update(2, RecordCount);
@@ -214,7 +511,7 @@ codeunit 98506 "Repro Kit Collector"
         repeat
             ProcessWorkList();
         until not ResolvePending();
-        if GuiAllowed() then
+        if ShowProgress() then
             Window.Close();
     end;
 
@@ -236,7 +533,7 @@ codeunit 98506 "Repro Kit Collector"
 
     local procedure UpdateProgress()
     begin
-        if not GuiAllowed() or (CurrentDateTime() - LastUpdate < 300) then
+        if not ShowProgress() or (CurrentDateTime() - LastUpdate < 300) then
             exit;
         Window.Update(1, ProcessedRecords);
         Window.Update(2, RecordCount);
@@ -247,6 +544,7 @@ codeunit 98506 "Repro Kit Collector"
     var
         SourceRef: RecordRef;
     begin
+        Log(TableID, 'process record');
         SourceRef.Open(TableID);
         if not SourceRef.GetBySystemId(SystemId) then
             exit;
@@ -287,14 +585,24 @@ codeunit 98506 "Repro Kit Collector"
     var
         ChildRef: RecordRef;
         Found: Boolean;
+        Indexed: Boolean;
     begin
-        if IsTakenCompletely(ChildTableID) or not Reader.IsPrimaryKeyField(ChildTableID, ChildFieldNo) then
+        // AL does not short-circuit: the key lookup would open a skipped table.
+        if IsTakenCompletely(ChildTableID) then
+            exit;
+        if not Reader.IsPrimaryKeyField(ChildTableID, ChildFieldNo) then
             exit;
         if Reader.IsBlank(ParentRef.Field(ParentFieldNo)) then
             exit;
+        Log(ChildTableID, 'child open');
         ChildRef.Open(ChildTableID);
-        if not TryFindChildren(ParentRef, ChildRef, ChildFieldNo, ParentFieldNo, Found) then
+        if not TryFilterChildren(ParentRef, ChildRef, ChildFieldNo, ParentFieldNo, Indexed) then
             exit;
+        if not Indexed then begin
+            Log(ChildTableID, 'child skipped, no key');
+            exit;
+        end;
+        Found := ChildRef.FindSet();
         if Found then
             TakeChildren(ParentRef.Number(), ChildRef, ChildFieldNo);
     end;
@@ -396,6 +704,7 @@ codeunit 98506 "Repro Kit Collector"
             exit;
         if IsTakenCompletely(Database::"Default Dimension") then
             exit;
+        Log(ParentRef.Number(), 'default dimensions');
         KeyRef := ParentRef.KeyIndex(1);
         FieldRef := KeyRef.FieldIndex(KeyRef.FieldCount());
         DefaultDimension.SetRange("Table ID", ParentRef.Number());
@@ -508,30 +817,10 @@ codeunit 98506 "Repro Kit Collector"
     end;
 
     [TryFunction]
-    local procedure TryCountRecords(TableID: Integer; var Records: Integer; var IsEntryTable: Boolean; var CanRead: Boolean)
-    var
-        RecRef: RecordRef;
-        KeyRef: KeyRef;
-        FieldRef: FieldRef;
-    begin
-        RecRef.Open(TableID);
-        CanRead := RecRef.ReadPermission();
-        if not CanRead then
-            exit;
-        RecRef.ReadIsolation(IsolationLevel::ReadUncommitted);
-        Records := RecRef.Count();
-        KeyRef := RecRef.KeyIndex(1);
-        if KeyRef.FieldCount() <> 1 then
-            exit;
-        FieldRef := KeyRef.FieldIndex(1);
-        IsEntryTable := FieldRef.Type() in [FieldType::Integer, FieldType::BigInteger];
-    end;
-
-    [TryFunction]
-    local procedure TryFindChildren(ParentRef: RecordRef; var ChildRef: RecordRef; ChildFieldNo: Integer; ParentFieldNo: Integer; var Found: Boolean)
+    local procedure TryFilterChildren(ParentRef: RecordRef; var ChildRef: RecordRef; ChildFieldNo: Integer; ParentFieldNo: Integer; var Indexed: Boolean)
     begin
         ChildRef.Field(ChildFieldNo).SetRange(ParentRef.Field(ParentFieldNo).Value());
         Reader.ApplySamePrimaryKeyFilters(ParentRef, ChildRef, ChildFieldNo);
-        Found := ChildRef.FindSet();
+        Indexed := Reader.SelectFilteredKey(ChildRef);
     end;
 }

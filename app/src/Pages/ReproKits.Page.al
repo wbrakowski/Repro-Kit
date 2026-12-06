@@ -176,6 +176,13 @@ page 98511 "Repro Kits"
                     CurrPage.Update(false);
                 end;
             }
+            action(ShowLog)
+            {
+                Caption = 'Show Log';
+                ToolTip = 'Shows the steps of the last collection. The last entry shows where a collection stopped.';
+                Image = Log;
+                RunObject = page "Repro Kit Log";
+            }
         }
         area(Promoted)
         {

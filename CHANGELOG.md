@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Collect in sessions of their own
+
+- Collect, Export and Create Company collect in a background session. The web client session only waits and shows the current step, so a collection that stops no longer ends the user session.
+- The tables of the company are counted in short sessions of 200 tables. A table whose session stops is skipped, the next session continues behind it. The kit shows such tables with the reason Skipped, and a message lists how many tables were skipped.
+- Table relations with conditions are checked against the real record instead of an inserted temporary record. Inserting one ran the insert subscribers of other apps, for example one on Default Dimension that deletes records, and ended the session.
+- A child table is only read when the filter hits the first field of a key. Other tables are logged as skipped instead of being scanned.
+- Reads of small tables are bounded by the table size limit, entry tables are not taken whole, and the kit limit also applies to small tables.
+- **Show Log** in the list shows the steps of the last collection, the last entry shows where a collection stopped.
+- Tests collect in the calling session through an event, 37 tests.
+
 ### Step 2: kit file
 
 - Action **Export to File** (list and card) writes a `.reprokit` zip with a manifest and one JSON file per table.

@@ -6,9 +6,16 @@ codeunit 98507 "Repro Kit Relation Reader"
 {
     var
         TempRelation: Record "Table Relations Metadata" temporary;
+        LogMgt: Codeunit "Repro Kit Log Mgt.";
         LoadedTables: Dictionary of [Integer, Boolean];
         LoadedChildren: Dictionary of [Integer, Boolean];
         PrimaryKeyFields: Dictionary of [Integer, List of [Integer]];
+        SkippedTables: List of [Integer];
+
+    procedure SetSkippedTables(TableIds: List of [Integer])
+    begin
+        SkippedTables := TableIds;
+    end;
 
     procedure GetReferenceFields(TableID: Integer; var FieldNos: List of [Integer])
     var
@@ -95,10 +102,12 @@ codeunit 98507 "Repro Kit Relation Reader"
             exit(false);
         if RelatedTableID >= 2000000000 then
             exit(false);
+        if SkippedTables.Contains(RelatedTableID) then
+            exit(false);
+        LogMgt.Log(RelatedTableID, 'reference open');
         TargetRef.Close();
         TargetRef.Open(RelatedTableID);
-        if not TryFindRelated(SourceRef, FieldNo, RelatedFieldNo, TargetRef, Found) then
-            exit(false);
+        FindRelated(SourceRef, FieldNo, RelatedFieldNo, TargetRef, Found);
         exit(Found);
     end;
 
@@ -130,6 +139,23 @@ codeunit 98507 "Repro Kit Relation Reader"
         end;
     end;
 
+    // A lookup without a filter on the first field of a key reads the whole table.
+    procedure SelectFilteredKey(var TargetRef: RecordRef): Boolean
+    var
+        TargetKeyRef: KeyRef;
+        Index: Integer;
+    begin
+        for Index := 1 to TargetRef.KeyCount() do begin
+            TargetKeyRef := TargetRef.KeyIndex(Index);
+            if TargetKeyRef.Active() then
+                if TargetRef.Field(TargetKeyRef.FieldIndex(1).Number()).GetFilter() <> '' then begin
+                    if Index > 1 then
+                        TargetRef.CurrentKeyIndex(Index);
+                    exit(true);
+                end;
+        end;
+    end;
+
     procedure GetPrimaryKeyFields(TableID: Integer; var FieldNos: List of [Integer])
     var
         RecRef: RecordRef;
@@ -138,6 +164,7 @@ codeunit 98507 "Repro Kit Relation Reader"
     begin
         if not PrimaryKeyFields.ContainsKey(TableID) then begin
             Clear(FieldNos);
+            LogMgt.Log(TableID, 'key open');
             RecRef.Open(TableID);
             KeyRef := RecRef.KeyIndex(1);
             for Index := 1 to KeyRef.FieldCount() do
@@ -180,6 +207,7 @@ codeunit 98507 "Repro Kit Relation Reader"
         if LoadedTables.ContainsKey(TableID) then
             exit;
         LoadedTables.Add(TableID, true);
+        LogMgt.Log(TableID, 'load relations');
         Relation.SetRange("Table ID", TableID);
         if Relation.FindSet() then
             repeat
@@ -201,6 +229,7 @@ codeunit 98507 "Repro Kit Relation Reader"
         if LoadedChildren.ContainsKey(ParentTableID) then
             exit;
         LoadedChildren.Add(ParentTableID, true);
+        LogMgt.Log(ParentTableID, 'load children');
         Relation.SetRange("Related Table ID", ParentTableID);
         Relation.SetRange("Condition No.", 1);
         if Relation.FindSet() then
@@ -223,7 +252,7 @@ codeunit 98507 "Repro Kit Relation Reader"
             (Field.ObsoleteState <> Field.ObsoleteState::Removed));
     end;
 
-    // Temporary records only: nothing here writes to the database.
+    // Read only: inserting a temporary record would run the insert subscribers of other apps.
     [TryFunction]
     local procedure TryConditionsHold(SourceRef: RecordRef; FieldNo: Integer; RelationNo: Integer; var Holds: Boolean)
     var
@@ -240,13 +269,10 @@ codeunit 98507 "Repro Kit Relation Reader"
         if Condition.IsEmpty() then
             exit;
 
-        CheckRef.Open(SourceRef.Number(), true);
-        CheckRef.Init();
-        Condition.FindSet();
-        repeat
-            CheckRef.Field(Condition."Condition Field No.").Value := SourceRef.Field(Condition."Condition Field No.").Value();
-        until Condition.Next() = 0;
-        CheckRef.Insert(false);
+        CheckRef.Open(SourceRef.Number());
+        CheckRef.FilterGroup(2);
+        CheckRef.Field(CheckRef.SystemIdNo()).SetRange(SourceRef.Field(SourceRef.SystemIdNo()).Value());
+        CheckRef.FilterGroup(0);
         Condition.FindSet();
         repeat
             CheckRef.Field(Condition."Condition Field No.").SetFilter(Condition."Condition Value");
@@ -254,8 +280,8 @@ codeunit 98507 "Repro Kit Relation Reader"
         Holds := not CheckRef.IsEmpty();
     end;
 
-    [TryFunction]
-    local procedure TryFindRelated(SourceRef: RecordRef; FieldNo: Integer; RelatedFieldNo: Integer; var TargetRef: RecordRef; var Found: Boolean)
+    // No TryFunction: reading some tables writes, which a TryFunction does not allow.
+    local procedure FindRelated(SourceRef: RecordRef; FieldNo: Integer; RelatedFieldNo: Integer; var TargetRef: RecordRef; var Found: Boolean)
     begin
         TargetRef.Field(RelatedFieldNo).SetRange(SourceRef.Field(FieldNo).Value());
         ApplySamePrimaryKeyFilters(SourceRef, TargetRef, RelatedFieldNo);
