@@ -96,7 +96,7 @@ Still open:
 - A detail table is only searched when the relation field is the first field of a key.
 - Apps missing in the target lose their tables, fields and logic. The check before import lists them.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
-- The size rule also brings personal data (employees, bank accounts) and interface setups with live addresses. Until anonymization (step 5) and neutralizing (step 3) exist, use kits from test systems only.
+- The size rule also brings personal data (employees, bank accounts) and interface setups with live addresses. Until anonymization (step 5) and neutralizing (step 3) exist, take kits only from environments whose data may leave them. A test system copied from production holds the same personal data as production.
 - Timestamps (`SystemCreatedAt` and so on) are set by the platform on insert.
 - `Insert(false, true)` skips the table triggers, but database trigger events of other apps still run and can reject a record. Found in step 2: the table "Expense" (6900) refuses expenses whose expense report has the status Released ("Status must be equal to 'Open'"). 62 of 72 records of the demo company were not imported. The first error text per table is shown in "Skip Reason" of the kit table line, the number in "No. of Failed Records". Such records are not retried in another order.
 

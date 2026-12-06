@@ -6,7 +6,7 @@ You pick a record, for example a sales order that behaves strangely. Repro Kit c
 
 Typical use:
 
-1. In the QA or production environment: create a kit for the affected document and **Export to File**.
+1. In the environment where the error occurs: create a kit for the affected document and **Export to File**. If that environment holds real data, read [Personal data](#personal-data) first.
 2. In your local container: **Import from File**, open the new company `REPRO-<code>` and debug.
 3. **Delete Company** when the error is found.
 
@@ -14,7 +14,7 @@ The environments do not have to match. Another Business Central version, another
 
 **Status:** early development. Collecting (in background sessions with progress and log), preview, copying into a new company, deleting it again, and export and import of kit files work. Findings, neutralizing and rules are not there yet. See [docs/concept.md](docs/concept.md) for the design and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
-**Important:** use at your own risk, without warranty (see [LICENSE](LICENSE)). A kit file contains real data of the source environment. Handle it like the data itself.
+**Important:** use at your own risk, without warranty (see [LICENSE](LICENSE)). A kit file contains real data of the source environment, and nothing in it is anonymized yet. Handle it like the data itself and see [Personal data](#personal-data) before you take a kit out of an environment.
 
 ## Installation
 
@@ -91,9 +91,21 @@ A zip file with `manifest.json` and one JSON file per table. The manifest record
 - Not copied: users, permissions, secrets in isolated storage, tables without company scope, media, ledgers and therefore inventory and balances.
 - Apps missing in the target lose their tables, fields and logic. The import check lists them. If the error depends on such an app, install it in the target first.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
-- The kit can contain personal data (employees, bank accounts) and setups with live addresses. Use kits from test systems only until neutralizing and anonymization exist.
+- The kit can contain personal data and setups with live addresses. Nothing is anonymized or neutralized yet, see [Personal data](#personal-data).
 
 The full list is in [docs/concept.md](docs/concept.md).
+
+## Personal data
+
+A kit contains real records, and nothing in it is anonymized yet.
+
+- Small tables are taken completely. A kit for one sales order can contain all employees and bank accounts, and in a small company all customers, vendors and contacts as well.
+- A test or QA environment is not harmless by itself. If it was copied from production, it holds the same personal data as production.
+- Only take a kit out of an environment when the owner of the data allows it. If you work for a customer, your contract has to cover copying the data to your machine.
+- Send and store the file like the data itself. Delete the file and the repro company when the error is found.
+- The safest source is an environment with demo data or a sandbox that was anonymized first, for example with the [Record-Deletion-Tool](https://github.com/wbrakowski/Record-Deletion-Tool).
+
+Anonymization on export is planned. This section is a hint from a developer, not legal advice.
 
 ## Planned features
 
