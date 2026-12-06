@@ -24,7 +24,7 @@ Rejected alternatives: the standard "Copy Company" (same database only, copies e
 
 Input: a root table and a filter on it (standard filter dialog), for example one sales header.
 
-1. **Census**: count the records of every company table (`TableType` Normal, `DataPerCompany`, not removed, number below 2000000000).
+1. **Census**: find out how many records every company table has (`TableType` Normal, `DataPerCompany`, not removed, number below 2000000000). A table is only read up to the small table limit instead of being counted completely. The census runs in short background sessions of 200 tables each. A table whose session stops is skipped and the next session continues behind it.
 2. **Small tables**: every table with 1 to N records is taken completely. Exceptions:
    - entry tables (primary key is a single Integer or BigInteger field),
    - the exclusion list (job queue entries and their log, the app's own tables),
@@ -32,12 +32,14 @@ Input: a root table and a filter on it (standard filter dialog), for example one
    Records of small tables are not used as starting points for the relation rule.
 3. **Dimension sets**: `Dimension Set Entry` and `Dimension Set Tree Node` are always taken completely, so dimension set ids stay valid and new sets get correct ids in the repro company. A warning is shown above 100,000 rows.
 4. **Relation rule** for all other tables, as a work list starting with the root records, using `Table Relations Metadata`:
-   - **References (up)**: for every field with a relation and a value, take the related record. Conditional relations are evaluated (all conditions of one relation number must hold, types CONST and FILTER).
-   - **Details (down)**: take records of other tables that point to the current record **through a field that is part of their primary key** (sales lines, item units of measure, item variants, ship-to addresses, default dimensions, BOM components). A detail record is only taken when all other records its primary key points to are already in the kit or live in a small table. This keeps link tables from pulling in new master records (a vendor does not drag in all items through the item vendor table).
+   - **References (up)**: for every field with a relation and a value, take the related record. Conditional relations are evaluated against the real record, nothing is inserted for that (all conditions of one relation number must hold, types CONST and FILTER).
+   - **Details (down)**: take records of other tables that point to the current record **through a field that is part of their primary key** (sales lines, item units of measure, item variants, ship-to addresses, default dimensions, BOM components). A detail record is only taken when all other records its primary key points to are already in the kit or live in a small table. This keeps link tables from pulling in new master records (a vendor does not drag in all items through the item vendor table). A detail table is only read when the filter hits the first field of one of its keys. Other tables are logged as skipped instead of being scanned.
    - The rule is repeated until nothing new is found.
    - Narrowing: `Table Relations Metadata` does not contain `where(X = field(Y))` filters. When following a relation in either direction, primary key fields with the same name on both sides are filtered as well (document type of line and header).
    - Limits: 1,000 records per relation step, 100,000 records per kit. Reaching a limit never fails silently, it is shown as "truncated" in the preview.
-5. **Preview**: one line per table with number of records and reason (root, reference, detail, small table, dimension set), plus skipped tables and truncations. Nothing is copied before the user has seen it.
+5. **Preview**: one line per table with number of records and reason (root, reference, detail, small table, dimension set, skipped), plus truncations. Nothing is copied before the user has seen it.
+
+Collect and Preview, Export to File and Create Company run the collection in a background session. The web client session only waits and shows the current step, so a collection that stops does not end the user session. Every step is written to a log, the last entry shows where a collection stopped. A test run cannot start sessions: the test app switches to the calling session through the event `OnBeforeCollect`.
 
 ## Copying
 
@@ -59,8 +61,10 @@ Only companies created by this app. All of these must hold: name starts with `RE
 
 ## Pages
 
-- **Repro Kits** (list, the register): New Kit, Collect and Preview, Create Company, Open Company, Keep, Delete Company, later Export to File and Import from File.
+- **Repro Kits** (list, the register): New Kit, Collect and Preview, Create Company, Open Company, Keep, Delete Company, Export to File, Import from File, Show Log.
 - **Repro Kit Tables** (preview and result): table, records, reason, truncated, copied, failed.
+- **Repro Kit Import Check**: what differs between the file and the environment, shown before anything is written.
+- **Repro Kit Log**: the steps of the last collection.
 - **Repro Kit Findings** (from step 3): what is missing or different, in plain language.
 - **Repro Kit Rules** (from step 4): include a table completely, exclude a table, include a large table with a filter, entry packs, neutralize rules. Import and export as file.
 
@@ -88,6 +92,8 @@ Still open:
 ## Known Limits (must be shown, not hidden)
 
 - Not copied: users, permissions, secrets in isolated storage, tables without company scope, media, ledgers and therefore inventory and balances.
+- Tables that cannot be read are skipped (no read permission, or the session that opened the table stopped). The kit lists them with the reason Skipped.
+- A detail table is only searched when the relation field is the first field of a key.
 - Apps missing in the target lose their tables, fields and logic. The check before import lists them.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
 - The size rule also brings personal data (employees, bank accounts) and interface setups with live addresses. Until anonymization (step 5) and neutralizing (step 3) exist, use kits from test systems only.
@@ -97,8 +103,8 @@ Still open:
 ## Steps
 
 0. Spike: done, see "Verified Platform Facts".
-1. **Core in one environment**: collect from a root record, preview, copy into a new company in the same database, register, delete. See `step-1.md`.
-2. **Kit file**: export and import (zip with manifest and one file per table), compatibility check, BLOB, DateFormula, Duration, report of missing tables and fields.
+1. **Core in one environment** (done): collect from a root record, preview, copy into a new company in the same database, register, delete. See `step-1.md`.
+2. **Kit file** (done, published as version 0.1.0.0): export and import (zip with manifest and one file per table), compatibility check, BLOB, DateFormula, Duration, report of missing tables and fields. See `step-2.md`.
 3. **Findings and neutralizing**: FlowField comparison (FlowFields of the collected records are calculated in the source, stored in the kit and compared after import, for example inventory 12 in the source and 0 in the kit), neutralize rules, user mapping (setup of the reporting user applied to the test user).
 4. **Rules**: rule table with file import and export, entry packs (for example open item ledger entries).
 5. **Production**: anonymization on export, Business Central online permissions, company-related rows in shared tables (feature switches, application area).
@@ -107,7 +113,7 @@ Still open:
 
 ## Decisions
 
-Confirmed by the owner: own app in an own repository, name Repro Kit, id range 98500-98599 (tests 98600-98649), repository private at first, users before agents.
+Confirmed by the owner: own app in an own repository, name Repro Kit, id range 98500-98599 (tests 98600-98649), repository private during the first two steps and public since version 0.1.0.0, users before agents.
 
 Proposed defaults, not confirmed yet:
 1. Only "new empty company" as import target.

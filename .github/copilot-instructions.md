@@ -4,7 +4,7 @@
 Business Central AL extension (v29.0, Cloud target). It copies a record together with everything the record needs to behave the same way into a new company ("repro company"), in the same environment or through a file into another environment, and deletes that company again afterwards. Main audience: normal users working in the web client. The design, the verified platform facts and the delivery steps are in `docs/concept.md`; read it before changing anything. Work orders per step are in `docs/step-<n>.md`.
 
 ## Public Repository: No Customer or Employer Internals
-This repository will be public. Nothing that belongs to a customer or to the author's employer may end up here, in any file (code, tests, comments, README, CHANGELOG, docs, these instructions, commit messages, PR texts, screenshots):
+This repository is public. Nothing that belongs to a customer or to the author's employer may end up here, in any file (code, tests, comments, README, CHANGELOG, docs, these instructions, commit messages, PR texts, screenshots):
 - No customer names, employer names, project names, ticket numbers or names of people.
 - No names, object IDs, table or field names of customer apps or of non-public partner apps; no table lists, rules or profiles written for them. Code and tests only refer to Microsoft standard objects and to this repo's own objects.
 - No customer data, not even as test data or example values. Use the test app's own tables and invented values.
