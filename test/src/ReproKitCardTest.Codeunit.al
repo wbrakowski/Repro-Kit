@@ -81,6 +81,7 @@ codeunit 98613 "Repro Kit Card Test"
         ReproKitCard.OpenEdit();
         ReproKitCard.GoToRecord(ReproKit);
         Assert.IsTrue(ReproKitCard."Anonymize on Export".AsBoolean(), 'The card does not show the anonymization as switched on.');
+        Assert.IsFalse(ReproKitCard.Anonymized.Visible(), 'The card of a local kit shows whether a file was anonymized.');
         ReproKitCard."Include Inventory".SetValue(true);
         ReproKitCard."Include Open Entries".SetValue(true);
         ReproKitCard.PersonalFields.Invoke();
@@ -109,7 +110,7 @@ codeunit 98613 "Repro Kit Card Test"
 
         Assert.IsFalse(ReproKitCard."Include Inventory".Editable(), 'The inventory pack can be changed for an imported kit.');
         Assert.IsFalse(ReproKitCard."Include Open Entries".Editable(), 'The open entries pack can be changed for an imported kit.');
-        Assert.IsFalse(ReproKitCard."Anonymize on Export".Editable(), 'The anonymization can be changed for an imported kit.');
+        Assert.IsFalse(ReproKitCard."Anonymize on Export".Visible(), 'The card of an imported kit offers to anonymize on export.');
         Assert.IsTrue(ReproKitCard.Anonymized.Visible(), 'The card of an imported kit does not show whether the file was anonymized.');
         ReproKitCard.Close();
     end;

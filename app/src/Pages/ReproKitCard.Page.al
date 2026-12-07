@@ -44,25 +44,6 @@ page 98512 "Repro Kit Card"
                 field("Small Table Limit"; Rec."Small Table Limit")
                 {
                 }
-            }
-            group(Company)
-            {
-                Caption = 'Company';
-
-                field("Company Name"; Rec."Company Name")
-                {
-                }
-                field(Keep; Rec.Keep)
-                {
-                }
-                field("Delete After"; Rec."Delete After")
-                {
-                }
-            }
-            group(Entries)
-            {
-                Caption = 'Entries';
-
                 field("Include Inventory"; Rec."Include Inventory")
                 {
                     Editable = IsLocalKit;
@@ -71,28 +52,49 @@ page 98512 "Repro Kit Card"
                 {
                     Editable = IsLocalKit;
                 }
-            }
-            group(KitFile)
-            {
-                Caption = 'Kit File';
-
-                field("Anonymize on Export"; Rec."Anonymize on Export")
+                // The visibility of a field is only evaluated when the page opens, the one of a group follows the record.
+                group(LocalKitFile)
                 {
-                    Editable = IsLocalKit;
+                    ShowCaption = false;
+                    Visible = IsLocalKit;
 
-                    trigger OnValidate()
-                    begin
-                        ConfirmRealData();
-                    end;
+                    field("Anonymize on Export"; Rec."Anonymize on Export")
+                    {
+                        trigger OnValidate()
+                        begin
+                            ConfirmRealData();
+                        end;
+                    }
                 }
-                field(Anonymized; Rec.Anonymized)
+                group(ImportedKitFile)
                 {
-                    Visible = not IsLocalKit;
+                    ShowCaption = false;
+                    Visible = IsImportedKit;
+
+                    field(Anonymized; Rec.Anonymized)
+                    {
+                    }
                 }
             }
+            // The web client only opens the first groups of a card. The switches and the table list have to be visible without a click.
             part(Tables; "Repro Kit Tables")
             {
                 SubPageLink = "Kit Code" = field("Code");
+            }
+            group(Company)
+            {
+                Caption = 'Company';
+
+                field("Company Name"; Rec."Company Name")
+                {
+                    Importance = Promoted;
+                }
+                field(Keep; Rec.Keep)
+                {
+                }
+                field("Delete After"; Rec."Delete After")
+                {
+                }
             }
         }
     }
@@ -238,6 +240,7 @@ page 98512 "Repro Kit Card"
 
     var
         IsLocalKit: Boolean;
+        IsImportedKit: Boolean;
         HasCompany: Boolean;
         CanCreateCompany: Boolean;
         CreateCompanyQst: Label 'Create a company for the kit %1 and copy the records into it?', Comment = '%1=kit code';
@@ -249,6 +252,7 @@ page 98512 "Repro Kit Card"
     trigger OnAfterGetCurrRecord()
     begin
         IsLocalKit := Rec.Origin <> Rec.Origin::Imported;
+        IsImportedKit := not IsLocalKit;
         HasCompany := not IsNullGuid(Rec."Company Id");
         CanCreateCompany := IsLocalKit and not HasCompany;
     end;
