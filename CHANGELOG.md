@@ -25,6 +25,7 @@ Corrections from the review of version 0.2.0.0, most of them for the anonymizati
 - The tooltip of **Include Open Entries** names the one G/L entry the pack takes.
 - The codeunits for anonymization, entry packs and upgrade are internal.
 - Tests remove exactly the companies and kits they created instead of every company that starts with `REPRO-TEST` and every kit that starts with `T`. 18 more tests, 87 tests.
+- Added after the release, test app only: a test that writes real ledger entries. It collects an item of the demo company with both entry packs, creates a company from the kit, compares the number of records per pack table between kit and company (item ledger, value and item application entries, open customer and vendor entries with their detailed entries, the last G/L entry) and deletes the company. It reads the demo company and changes nothing in it. The demo company has no warehouse entries, so that table is only compared empty. Without demo data the test does nothing. 88 tests.
 
 ## 0.2.0.0 (2026-12-07)
 
