@@ -33,4 +33,8 @@ enum 98505 "Repro Kit Reason"
     {
         Caption = 'Skipped';
     }
+    value(7; "Entry Pack")
+    {
+        Caption = 'Entry Pack';
+    }
 }

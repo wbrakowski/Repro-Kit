@@ -2,6 +2,17 @@
 
 ## 0.2.0.0 (not released yet)
 
+### Step 3: entry packs
+
+- Two new fields on the kit, both off by default. **Include Inventory** takes the item ledger, value, item application and warehouse entries of the items the kit uses, so these items have their quantity on hand and their cost in the new company. **Include Open Entries** takes the open customer and vendor ledger entries of the customers and vendors the kit uses, together with their detailed entries, so balance, remaining amounts and due dates match the source.
+- An item, customer or vendor is used when the kit took it as root, reference or detail, or when such a record or one of its lines points to it. Records that are only in the kit because their table is small get no entries, otherwise a small company would bring its whole ledger.
+- All or nothing per record: an item with more than 10,000 entries in one table gets none and is named in the note of the table line. When the kit limit of 100,000 records is reached, the remaining records get nothing and the table lines are marked as truncated. A pack with a table the user cannot read is left out as a whole.
+- Entries keep their entry numbers. The open entries pack also takes the last G/L entry, because customer and vendor entries get the number of the next G/L entry. Without it a newly posted invoice could ask for a number that a copied entry already has.
+- The packs are part of the collection, so they apply to the preview, to **Create Company** and to the kit file. The table list shows the records with the reason **Entry Pack**. The manifest names the packs of a file.
+- Checked with a sales order of the demo company: quantity on hand, cost amount and customer balance are the same in the copy, directly and through an anonymized kit file. The order ships and invoices in the copy, the new entries get free numbers and the cost of the shipment is right.
+- Not copied: G/L entries (one aside), VAT entries, bank entries, registers, posted documents, reservation and item tracking entries. The sub ledger does not match the general ledger in a repro company. Writing ledger tables needs direct insert permission on them (SUPER has it, the standard permission sets do not).
+- 11 more tests, 67 tests.
+
 ### Step 3: anonymization on export
 
 - New field **Anonymize on Export** on the kit, switched on for new kits and, through upgrade code, for existing ones. When the kit file is written, names, addresses, e-mail addresses, phone numbers, bank data and identity numbers are replaced. The same value gets the same replacement in every table of the file, so records still fit together. The replacement is derived from a secret random value per file and cannot be traced back. Switching the field off asks for a confirmation.

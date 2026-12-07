@@ -211,10 +211,20 @@ codeunit 98518 "Repro Kit Exporter"
         ManifestJson.Add('country', SelectStr(1, ConvertStr(ApplicationVersion, ' ', ',')));
         ManifestJson.Add('rootTableId', ReproKit."Root Table ID");
         ManifestJson.Add('rootFilter', ReproKit."Root Filter");
+        ManifestJson.Add('entryPacks', GetEntryPacksJson(ReproKit));
         ManifestJson.Add('apps', GetAppsJson());
         ManifestJson.Add('tables', TablesJson);
         ManifestJson.WriteTo(ManifestText);
         exit(ManifestText);
+    end;
+
+    local procedure GetEntryPacksJson(ReproKit: Record "Repro Kit"): JsonObject
+    var
+        PacksJson: JsonObject;
+    begin
+        PacksJson.Add('inventory', ReproKit."Include Inventory");
+        PacksJson.Add('openEntries', ReproKit."Include Open Entries");
+        exit(PacksJson);
     end;
 
     local procedure GetAppsJson(): JsonArray
