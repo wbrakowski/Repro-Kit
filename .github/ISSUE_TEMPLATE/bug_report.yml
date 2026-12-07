@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as described in the README
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach a kit file, screenshots with real data or anything else that belongs to a customer. Not even an anonymized kit file: the anonymization has limits, see "Personal data" in the README.
+  - type: input
+    id: version
+    attributes:
+      label: Repro Kit version
+      description: For example 0.3.0.0
+    validations:
+      required: true
+  - type: input
+    id: bc
+    attributes:
+      label: Business Central version, country and type
+      description: For example 29.1 DE, Docker container / online sandbox / on-premises
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Step that failed
+      options:
+        - Collect and Preview
+        - Create Company
+        - Delete Company
+        - Export to File
+        - Import from File
+        - Personal Fields
+        - Installation or upgrade
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The error text or what you saw. Lines from **Show Log** help.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Root table, kind of filter, switches on the kit card (Include Inventory, Include Open Entries, Anonymize on Export), permission sets of the user. Invented or demo data only.
