@@ -139,7 +139,7 @@ codeunit 98616 "Repro Importer Test"
         Manifest: JsonObject;
     begin
         Cleanup();
-        Manifest.ReadFrom('{"formatVersion":"1","kitCode":"TEST-VER","apps":[{"id":"437dbf0e-84ff-417a-965d-ed2bb9650972","name":"Base Application","publisher":"Microsoft","version":"1.0.0.0"}]}');
+        Manifest.ReadFrom('{"formatVersion":"1","kitCode":"TEST-VER","anonymized":true,"apps":[{"id":"437dbf0e-84ff-417a-965d-ed2bb9650972","name":"Base Application","publisher":"Microsoft","version":"1.0.0.0"}]}');
 
         Compatibility.Check(Manifest, CheckLines);
 
@@ -156,7 +156,7 @@ codeunit 98616 "Repro Importer Test"
         Manifest: JsonObject;
     begin
         Cleanup();
-        Manifest.ReadFrom('{"formatVersion":"1","kitCode":"TEST-APPS","apps":['
+        Manifest.ReadFrom('{"formatVersion":"1","kitCode":"TEST-APPS","anonymized":true,"apps":['
             + '{"id":"11111111-2222-3333-4444-555555555555","name":"Missing App","publisher":"Somebody","version":"1.0.0.0"},'
             + '{"id":"3b7d2f4e-9a61-4c58-8e2d-5f1a7c0b9d34","name":"Repro Kit","publisher":"Waldemar Brakowski","version":"0.0.0.1"}]}');
 
@@ -175,7 +175,7 @@ codeunit 98616 "Repro Importer Test"
         Manifest: JsonObject;
     begin
         Cleanup();
-        Manifest.ReadFrom(StrSubstNo('{"formatVersion":"1","kitCode":"TEST-TYPE","tables":[{"id":%1,"name":"Header","records":1,"fields":[{"no":1,"type":"Decimal"}]}]}', Database::"Repro Test Header"));
+        Manifest.ReadFrom(StrSubstNo('{"formatVersion":"1","kitCode":"TEST-TYPE","anonymized":true,"tables":[{"id":%1,"name":"Header","records":1,"fields":[{"no":1,"type":"Decimal"}]}]}', Database::"Repro Test Header"));
 
         Compatibility.Check(Manifest, CheckLines);
 

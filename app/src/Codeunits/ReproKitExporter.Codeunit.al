@@ -10,6 +10,9 @@ codeunit 98518 "Repro Kit Exporter"
 {
     var
         Converter: Codeunit "Repro Kit Value Converter";
+        Classifier: Codeunit "Repro Kit Field Classifier";
+        Anonymizer: Codeunit "Repro Kit Anonymizer";
+        Anonymize: Boolean;
         FormatVersionTok: Label '1', Locked = true;
         ManifestFileTok: Label 'manifest.json', Locked = true;
         FileExtensionTok: Label '.reprokit', Locked = true;
@@ -37,6 +40,8 @@ codeunit 98518 "Repro Kit Exporter"
     begin
         Collector.Collect(ReproKit);
         Collector.GetRecords(TempKitRecord);
+        Anonymize := ReproKit."Anonymize on Export";
+        Anonymizer.StartRun();
 
         DataCompression.CreateZipArchive();
         AddTables(ReproKit.Code, TempKitRecord, DataCompression, TablesJson);
@@ -68,17 +73,20 @@ codeunit 98518 "Repro Kit Exporter"
         ReproKitTable: Record "Repro Kit Table";
         RecRef: RecordRef;
         FieldNos: List of [Integer];
+        ReplacedFields: Dictionary of [Integer, Integer];
         RecordsJson: JsonArray;
         TableJson: JsonObject;
         RecordsText: Text;
         FileName: Text;
     begin
         GetExportFields(TableID, FieldNos);
+        if Anonymize then
+            Classifier.GetReplacedFields(TableID, ReplacedFields);
         RecRef.Open(TableID);
         if KitRecords.FindSet() then
             repeat
                 if RecRef.GetBySystemId(KitRecords."Record System Id") then
-                    RecordsJson.Add(GetRecordJson(RecRef, FieldNos));
+                    RecordsJson.Add(GetRecordJson(RecRef, FieldNos, ReplacedFields));
             until KitRecords.Next() = 0;
 
         FileName := StrSubstNo('tables/%1.json', TableID);
@@ -95,18 +103,40 @@ codeunit 98518 "Repro Kit Exporter"
         TableJson.Add('file', FileName);
         TableJson.Add('fields', GetFieldsJson(TableID, FieldNos));
         TableJson.Add('notExportedFields', GetNotExportedFieldsJson(TableID));
+        if Anonymize then
+            TableJson.Add('anonymizedFields', GetFieldNosJson(ReplacedFields.Keys()));
         TablesJson.Add(TableJson);
     end;
 
-    local procedure GetRecordJson(RecRef: RecordRef; FieldNos: List of [Integer]): JsonObject
+    local procedure GetRecordJson(RecRef: RecordRef; FieldNos: List of [Integer]; ReplacedFields: Dictionary of [Integer, Integer]): JsonObject
     var
         RecordJson: JsonObject;
         FieldNo: Integer;
     begin
         foreach FieldNo in FieldNos do
-            RecordJson.Add(Format(FieldNo), Converter.ToText(RecRef.Field(FieldNo)));
+            RecordJson.Add(Format(FieldNo), GetValueText(RecRef.Field(FieldNo), ReplacedFields));
         RecordJson.Add(Format(RecRef.SystemIdNo()), Converter.ToText(RecRef.Field(RecRef.SystemIdNo())));
         exit(RecordJson);
+    end;
+
+    // The real value of a replaced field never reaches the file.
+    local procedure GetValueText(FieldRef: FieldRef; ReplacedFields: Dictionary of [Integer, Integer]): Text
+    var
+        CategoryNo: Integer;
+    begin
+        if not ReplacedFields.Get(FieldRef.Number(), CategoryNo) then
+            exit(Converter.ToText(FieldRef));
+        exit(Anonymizer.Replace(Converter.ToText(FieldRef), "Repro Kit Field Category".FromInteger(CategoryNo), FieldRef.Length()));
+    end;
+
+    local procedure GetFieldNosJson(FieldNos: List of [Integer]): JsonArray
+    var
+        FieldsJson: JsonArray;
+        FieldNo: Integer;
+    begin
+        foreach FieldNo in FieldNos do
+            FieldsJson.Add(FieldNo);
+        exit(FieldsJson);
     end;
 
     local procedure GetFieldsJson(TableID: Integer; FieldNos: List of [Integer]): JsonArray
@@ -173,7 +203,9 @@ codeunit 98518 "Repro Kit Exporter"
         ManifestJson.Add('kitCode', ReproKit.Code);
         ManifestJson.Add('description', ReproKit.Description);
         ManifestJson.Add('createdAt', Format(CurrentDateTime(), 0, 9));
-        ManifestJson.Add('createdBy', UserId());
+        ManifestJson.Add('anonymized', Anonymize);
+        if not Anonymize then
+            ManifestJson.Add('createdBy', UserId());
         ManifestJson.Add('sourceCompany', CompanyName());
         ManifestJson.Add('applicationVersion', ApplicationVersion);
         ManifestJson.Add('country', SelectStr(1, ConvertStr(ApplicationVersion, ' ', ',')));

@@ -116,6 +116,7 @@ codeunit 98523 "Repro Kit Importer"
         ReproKit."Source Company Name" := CopyStr(Json.GetText(Manifest, 'sourceCompany'), 1, MaxStrLen(ReproKit."Source Company Name"));
         ReproKit."Source Environment" := CopyStr(Json.GetText(Manifest, 'applicationVersion'), 1, MaxStrLen(ReproKit."Source Environment"));
         ReproKit.Origin := ReproKit.Origin::Imported;
+        ReproKit.Anonymized := Json.GetBoolean(Manifest, 'anonymized');
         ReproKit.Status := ReproKit.Status::Collected;
         ReproKit.Modify(false);
     end;

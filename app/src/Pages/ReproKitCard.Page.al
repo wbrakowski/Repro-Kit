@@ -59,6 +59,24 @@ page 98512 "Repro Kit Card"
                 {
                 }
             }
+            group(KitFile)
+            {
+                Caption = 'Kit File';
+
+                field("Anonymize on Export"; Rec."Anonymize on Export")
+                {
+                    Editable = IsLocalKit;
+
+                    trigger OnValidate()
+                    begin
+                        ConfirmRealData();
+                    end;
+                }
+                field(Anonymized; Rec.Anonymized)
+                {
+                    Visible = not IsLocalKit;
+                }
+            }
             part(Tables; "Repro Kit Tables")
             {
                 SubPageLink = "Kit Code" = field("Code");
@@ -129,6 +147,21 @@ page 98512 "Repro Kit Card"
                     CurrPage.Update(false);
                 end;
             }
+            action(PersonalFields)
+            {
+                Caption = 'Personal Fields';
+                ToolTip = 'Shows which fields of the collected tables are replaced when the kit file is written, and lets you keep or replace single fields. Collect the kit first.';
+                Image = Lock;
+                Enabled = IsLocalKit;
+
+                trigger OnAction()
+                var
+                    PersonalFields: Page "Repro Kit Personal Fields";
+                begin
+                    PersonalFields.SetKit(Rec);
+                    PersonalFields.Run();
+                end;
+            }
             action(OpenCompany)
             {
                 Caption = 'Open Company';
@@ -178,6 +211,9 @@ page 98512 "Repro Kit Card"
             actionref(ExportToFile_Promoted; ExportToFile)
             {
             }
+            actionref(PersonalFields_Promoted; PersonalFields)
+            {
+            }
             actionref(OpenCompany_Promoted; OpenCompany)
             {
             }
@@ -195,12 +231,23 @@ page 98512 "Repro Kit Card"
         DeleteCompanyQst: Label 'Delete the company %1 with all its data?', Comment = '%1=company name';
         DeleteCompanyAgainQst: Label 'The company %1 and all its data will be lost. Do you really want to delete it?', Comment = '%1=company name';
         NoListPageErr: Label 'There is no list page for the table %1.', Comment = '%1=table caption';
+        RealDataQst: Label 'The kit file will then contain the real names, addresses, e-mail addresses, phone numbers and bank data of this environment. Only do this when the data may leave the environment. Do you want to switch the anonymization off for this kit?';
 
     trigger OnAfterGetCurrRecord()
     begin
         IsLocalKit := Rec.Origin <> Rec.Origin::Imported;
         HasCompany := not IsNullGuid(Rec."Company Id");
         CanCreateCompany := IsLocalKit and not HasCompany;
+    end;
+
+    local procedure ConfirmRealData()
+    var
+        ConfirmManagement: Codeunit "Confirm Management";
+    begin
+        if Rec."Anonymize on Export" then
+            exit;
+        if not ConfirmManagement.GetResponseOrDefault(RealDataQst, false) then
+            Rec."Anonymize on Export" := true;
     end;
 
     local procedure ChooseRootRecord()
