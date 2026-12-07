@@ -2,7 +2,7 @@
   "id": "3b7d2f4e-9a61-4c58-8e2d-5f1a7c0b9d34",
   "name": "Repro Kit",
   "publisher": "Waldemar Brakowski",
-  "version": "0.2.1.0",
+  "version": "0.2.2.0",
   "brief": "Reproduce a scenario from one Business Central environment in another one.",
   "description": "Collects a record together with everything it needs and recreates it in a new company, in the same environment or in another one through a kit file. Meant to reproduce errors from a QA or production environment in a local container.",
   "privacyStatement": "",

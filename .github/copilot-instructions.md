@@ -16,7 +16,7 @@ Before every commit, search the changed files for such names. If one is found, r
 
 ## Repo Layout
 - `app/`: main app, id range 98500-98599, namespace `ReproKit`.
-- `test/`: separate AL test app, id range 98600-98649, namespace `ReproKit.Test`, depends on `app` plus Microsoft's `Library Assert` and `Any`.
+- `test/`: separate AL test app, id range 98600-98649, namespace `ReproKit.Test`, depends on `app` plus Microsoft's `Library Assert`, `Any` and `Permissions Mock`.
 - `docs/`: concept and work orders.
 - `app/` and `test/` are sibling folders so the AL compiler never merges them. Open both via `Repro-Kit.code-workspace`.
 
@@ -47,6 +47,7 @@ Before every commit, search the changed files for such names. If one is found, r
 
 ## Tests
 - `Subtype = Test`, `TestPermissions = Disabled`, assertions with `Library Assert`.
+- Permission sets are tested in `Repro Permission Test` with `Permissions Mock`: `SetExactPermissionSet` with the set of the app, then `Repro Test Objects` (all objects but the ones of the app) and a set with read permission on the test tables. The test runner starts and stops the mock around every test. `ClearAssignments()` gives all permissions back, never call `Stop()`.
 - A test that calls `Commit()` needs `[TransactionModel(TransactionModel::AutoCommit)]` and must clean up its own data.
 - `asserterror` is always followed by `Assert.ExpectedError('<text>')`.
 - Use the test app's own tables for data, not real business tables. The one exception is `Repro Real Entry Test`: it reads ledger entries of the company it runs in without changing them and does nothing when there are none.

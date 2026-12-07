@@ -1,11 +1,15 @@
 namespace ReproKit;
 
+using System.Apps;
+
 permissionset 98515 "Repro Kit - Collect"
 {
     Caption = 'Repro Kit - Collect';
     Assignable = true;
 
     Permissions =
+        // The kit file names the installed apps. The basic permission sets do not grant direct read on this table.
+        tabledata "NAV App Installed App" = R,
         table "Repro Kit" = X,
         tabledata "Repro Kit" = RIMD,
         table "Repro Kit Table" = X,

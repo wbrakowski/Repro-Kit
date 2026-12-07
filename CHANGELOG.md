@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.2.2.0 (2026-12-07)
+
+The compiled app in the repository root is this version.
+
+- **Export and import without a wide permission set.** Writing a kit file and checking a file before the import read the list of installed apps. The permission sets **Repro Kit** and **Repro Kit - Collect** did not grant this, so a user who had only one of them and a basic permission set got a permission error. Both sets now include read permission on the installed apps.
+- **Tests with lowered permissions.** Six tests run with **Repro Kit - Collect** or **Repro Kit** and read permission on the test tables only: collecting and writing a kit file, checking a file before the import, the page **Repro Kit Personal Fields** with and without the actions **Keep** and **Replace**, creating a company without the permission for it, and an entry pack with a table that cannot be read. Collecting in a session of its own with lowered permissions is not covered, a test cannot start sessions.
+
 ## 0.2.1.0 (2026-12-07)
 
-Corrections from the review of version 0.2.0.0, most of them for the anonymization. The compiled app in the repository root is this version. A file written by 0.2.0.0 still imports.
+Corrections from the review of version 0.2.0.0, most of them for the anonymization. A file written by 0.2.0.0 still imports.
 
 ### Anonymization
 

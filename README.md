@@ -18,18 +18,18 @@ The environments do not have to match. Another Business Central version, another
 
 ## Installation
 
-The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.2.1.0.app` (Business Central 29.0 or later).
+The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.2.2.0.app` (Business Central 29.0 or later).
 
 - Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file. This also upgrades an installed older version.
 - On-premises with PowerShell:
 
 ```powershell
-Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.2.1.0.app" -SkipVerification
-Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.1.0
-Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.1.0
+Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.2.2.0.app" -SkipVerification
+Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0
+Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0
 ```
 
-When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.1.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0, it stays the way you set it.
+When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0, it stays the way you set it.
 
 Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect, preview and export, no companies, no changes to the rules for personal fields).
 
@@ -166,7 +166,7 @@ The anonymization lowers the risk, it does not make a file safe to publish. This
 
 ## Repository layout
 
-- `Waldemar Brakowski_Repro Kit_0.2.1.0.app`: the compiled app
+- `Waldemar Brakowski_Repro Kit_0.2.2.0.app`: the compiled app
 - `app/`: the extension
 - `test/`: automated tests (AL Test Toolkit)
 - `docs/`: concept and the screenshots used here
