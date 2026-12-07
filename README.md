@@ -60,12 +60,14 @@ Creating and deleting companies is refused in a Business Central online producti
 
 ### Inventory and open entries
 
-A kit does not copy ledgers. A sales order therefore arrives with items that have no stock and a customer without a balance. When the error needs them, switch on a pack in the group **Entries** of the kit card before you collect:
+A kit does not copy ledgers. A sales order therefore arrives with items that have no stock and a customer without a balance. When the error needs them, switch on a pack on the kit card before you collect:
 
 - **Include Inventory** takes the item ledger, value, item application and warehouse entries of the items the kit uses. These items then have their quantity on hand and their cost in the new company.
 - **Include Open Entries** takes the open ledger entries of the customers and vendors the kit uses, with their detailed entries. Balance, remaining amounts and due dates then match the source.
 
 Only the records the kit uses get entries: the items on the lines of your order, not every item that is in the kit because the item table is small. An item gets all of its entries or none. With more than 10,000 entries in one table it gets none, and the note of the table line names it. The entries keep their numbers, and the preview shows them with the reason Entry Pack.
+
+![The table lines of a kit with both packs: the entries of one item and one customer](docs/images/11-entry-pack-lines.png)
 
 The packs do not copy G/L entries, VAT entries, bank entries or posted documents. You can post in the new company, but the sub ledger does not match the general ledger there. Copying ledger entries needs direct insert permission on the ledger tables, which SUPER has and the standard permission sets do not have.
 
@@ -86,9 +88,9 @@ The packs do not copy G/L entries, VAT entries, bank entries or posted documents
 
 ![The register after the import](docs/images/06-imported.png)
 
-5. Open the company. The data is there, and the document behaves like in the source, here a sales order with the customer statistics.
+5. Open the company. The data is there, and the document behaves like in the source, here a sales order with the customer statistics. The customer name is a replacement because the file was anonymized, and the balance is there because the kit included the open entries.
 
-![The imported sales order in the new company](docs/images/07-new-company.png)
+![The imported sales order in the new company, with a replaced customer name and the balance of the customer](docs/images/07-new-company.png)
 
 An imported kit has no data in the environment itself, only in the file. Collect, export and create company are therefore switched off for it. To get a new company, import the file again.
 
@@ -126,6 +128,8 @@ A kit contains real records. When the kit file is written, personal data is repl
 - A company created with **Create Company** in the same environment. It is an exact copy, the data does not leave the environment.
 
 **Check before you send.** The action **Personal Fields** on the kit card lists the fields that are replaced in the tables of the kit. **Show All Fields** shows the other text fields. **Replace** adds a field that was missed, **Keep** leaves the real values of a field in the file when the error depends on them. Both decisions hold for all kits of the environment.
+
+![The page Repro Kit Personal Fields with the fields that are replaced](docs/images/10-personal-fields.png)
 
 Beyond that:
 

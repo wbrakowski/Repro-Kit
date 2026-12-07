@@ -5,6 +5,8 @@
 Kit files are anonymized by default, and a kit can bring the inventory and the open entries of the records it uses. The compiled app in the repository root is this version. Upgrading from 0.1.0.0 keeps the kit register and switches **Anonymize on Export** on for the kits that exist.
 
 - Two page tests for the kit card and the page **Repro Kit Personal Fields**, 69 tests.
+- Kit card: the switches for the entry packs and the anonymization are in **General**, the table list follows directly and **Company** comes last. The web client only opens the first groups of a card, so with groups of their own the switches and the table list were collapsed. A kit of this environment shows **Anonymize on Export**, an imported kit shows **Anonymized** instead.
+- New screenshots in the README for the kit card, the entry pack lines, the personal fields and the imported company.
 
 ### Step 3: entry packs
 
