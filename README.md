@@ -18,20 +18,29 @@ The environments do not have to match. Another Business Central version, another
 
 ## Installation
 
-The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.2.2.0.app` (Business Central 29.0 or later).
+The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.3.0.0.app` (Business Central 29.0 or later).
 
 - Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file. This also upgrades an installed older version.
 - On-premises with PowerShell:
 
 ```powershell
-Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.2.2.0.app" -SkipVerification
-Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0
-Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0
+Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.3.0.0.app" -SkipVerification
+Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.3.0.0
+Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.3.0.0
 ```
 
-When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0, it stays the way you set it.
+When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.3.0.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0 or later, it stays the way you set it.
 
-Then assign the permission set `Repro Kit` (all functions of the app, see below for companies) or `Repro Kit - Collect` (collect, preview and export; it is not enough to create a repro company or to change the rules for personal fields). Creating a repro company (**Create Company** and **Import from File**) and deleting it also need insert and delete permission on the list of companies (table `Company`), which neither permission set grants. SUPER has it. Which standard permission set is enough for other users is not checked yet. The tests only cover that creating a company fails without the insert permission.
+Then assign the permission set `Repro Kit` (all functions of the app) or `Repro Kit - Collect` (collect, preview and export; it is not enough to create a repro company or to change the rules for personal fields).
+
+Creating and deleting a repro company (**Create Company**, **Import from File**, **Delete Company**) also needs the permission to create and delete companies, which neither permission set grants:
+
+- That is the system permissions "Create a new company" and "Delete a company" together with insert and delete permission on the table `Company`. Insert permission on the table alone is not enough.
+- Microsoft's permission set `Company - Edit` holds them. According to the source of Business Central 29.1 these assignable standard sets include it: `D365 BUS FULL ACCESS`, `D365 BUS PREMIUM`, `D365 FULL ACCESS`, `D365 SETUP`, `D365 FINANCE`, `D365 FIN. & PURCH.`, `D365 BASIC ISV`, `D365 AUTOMATION`, `SECURITY` and `System App - Admin`. `D365 BASIC` and `D365 TEAM MEMBER` do not. SUPER has everything.
+- Without the permission the three actions say so before anything is collected or written.
+- The new company is filled with your own permissions. A table you may not insert into stays empty there, and its records are counted in **No. of Failed Records** of the table line.
+
+Checked with automated tests in a Business Central 29.1 container: with `D365 BASIC` plus the company permissions and with `D365 BUS FULL ACCESS`, each together with `Repro Kit`. Not checked: Business Central online, where the license also limits what a user may do, and permission sets that are assigned for one company only, because they do not apply in the new company.
 
 Install it in every environment that takes part: where the error occurs and where you want to reproduce it. To build it yourself, open `Repro-Kit.code-workspace` in VS Code with the AL Language extension. The app in `test` is only needed for development.
 
@@ -166,7 +175,7 @@ The anonymization lowers the risk, it does not make a file safe to publish. This
 
 ## Repository layout
 
-- `Waldemar Brakowski_Repro Kit_0.2.2.0.app`: the compiled app
+- `Waldemar Brakowski_Repro Kit_0.3.0.0.app`: the compiled app
 - `app/`: the extension
 - `test/`: automated tests (AL Test Toolkit)
 - `docs/`: concept and the screenshots used here

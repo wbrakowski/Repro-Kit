@@ -16,6 +16,8 @@ codeunit 98509 "Repro Company Mgt."
         DifferentCompanyIdErr: Label 'The company %1 is not the company the kit created. The company ids differ.', Comment = '%1=company name';
         MarkerMissingErr: Label 'The company %1 does not carry the marker of its kit.', Comment = '%1=company name';
         CurrentCompanyErr: Label 'You cannot delete the company you are signed in to.';
+        NoCompanyPermissionErr: Label 'You do not have permission to create and delete companies. The permission set Repro Kit does not include it. Standard permission sets such as D365 BUS FULL ACCESS do.';
+        NoMarkerPermissionErr: Label 'Creating and deleting a repro company needs the permission set Repro Kit. Repro Kit - Collect is not enough.';
 
     procedure BuildCompanyName(KitCode: Code[20]): Text[30]
     begin
@@ -28,6 +30,7 @@ codeunit 98509 "Repro Company Mgt."
         CompanyNameToCreate: Text[30];
     begin
         CheckNotProduction();
+        CheckPermissions();
         if not IsNullGuid(ReproKit."Company Id") then
             Error(KitHasCompanyErr, ReproKit.Code, ReproKit."Company Name");
         CompanyNameToCreate := BuildCompanyName(ReproKit.Code);
@@ -46,15 +49,15 @@ codeunit 98509 "Repro Company Mgt."
         Company."Display Name" := Company.Name;
         Company.Insert(false);
 
-        ReproKit."Company Name" := Company.Name;
-        ReproKit."Company Id" := Company.SystemId;
-        ReproKit.Modify(false);
-        Commit();
-
+        // Same transaction as the company: when the marker cannot be written, no company without a marker stays behind.
         ReproCompanyMarker.ChangeCompany(Company.Name);
         ReproCompanyMarker.Init();
         ReproCompanyMarker."Kit Id" := ReproKit."Kit Id";
         ReproCompanyMarker.Insert(false);
+
+        ReproKit."Company Name" := Company.Name;
+        ReproKit."Company Id" := Company.SystemId;
+        ReproKit.Modify(false);
         Commit();
     end;
 
@@ -64,6 +67,7 @@ codeunit 98509 "Repro Company Mgt."
         ReproKit: Record "Repro Kit";
     begin
         CheckNotProduction();
+        CheckPermissions();
         if CompanyNameToDelete = '' then
             Error(NoCompanyErr);
         if CompanyNameToDelete = CompanyName() then
@@ -95,6 +99,17 @@ codeunit 98509 "Repro Company Mgt."
             Error(MarkerMissingErr, CompanyNameToCheck);
         if ReproCompanyMarker."Kit Id" <> KitId then
             Error(MarkerMissingErr, CompanyNameToCheck);
+    end;
+
+    local procedure CheckPermissions()
+    var
+        Company: Record Company;
+        ReproCompanyMarker: Record "Repro Company Marker";
+    begin
+        if not Company.WritePermission() then
+            Error(NoCompanyPermissionErr);
+        if not ReproCompanyMarker.WritePermission() then
+            Error(NoMarkerPermissionErr);
     end;
 
     local procedure CheckNotProduction()
