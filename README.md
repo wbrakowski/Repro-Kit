@@ -40,6 +40,8 @@ Creating and deleting a repro company (**Create Company**, **Import from File**,
 - Without the permission the three actions say so before anything is collected or written.
 - The new company is filled with your own permissions. A table you may not insert into stays empty there, and its records are counted in **No. of Failed Records** of the table line.
 
+![Create Company for a user with Repro Kit and D365 BASIC, but without the company permissions](docs/images/12-no-company-permission.png)
+
 Checked with automated tests in a Business Central 29.1 container: with `D365 BASIC` plus the company permissions and with `D365 BUS FULL ACCESS`, each together with `Repro Kit`. Not checked: Business Central online, where the license also limits what a user may do, and permission sets that are assigned for one company only, because they do not apply in the new company.
 
 Install it in every environment that takes part: where the error occurs and where you want to reproduce it. To build it yourself, open `Repro-Kit.code-workspace` in VS Code with the AL Language extension. The app in `test` is only needed for development.
@@ -89,7 +91,11 @@ The packs do not copy G/L entries, VAT entries, bank entries or posted documents
 
 3. Repro Kit checks the file against the target environment before anything is written. Everything that differs is a warning: another Business Central version or country, apps that are missing or have another version, tables and fields that do not exist here or have another type, a file that is not anonymized, an anonymized file in which a keep rule left real values. The affected parts are skipped and counted. Only a kit code that is already in use with a company blocks the import.
 
-![The import check. Here the kit exists in the register without a company, so its entry is replaced](docs/images/04-import-check.png)
+![The import check of a file that is not anonymized and comes from another version of Repro Kit. The import goes on after OK](docs/images/04-import-check.png)
+
+A blocking row stops the import. Here the kit code is already used by a company, and the user lacks the permission to create companies:
+
+![The import check with two blocking rows](docs/images/13-import-check-blocked.png)
 
 4. After you confirm, a new company `REPRO-<code>` is created and the records are imported table by table.
 
@@ -157,6 +163,10 @@ Beyond that:
 - The safest source is still an environment with demo data or a sandbox that was anonymized first, for example with the [Record-Deletion-Tool](https://github.com/wbrakowski/Record-Deletion-Tool).
 
 The anonymization lowers the risk, it does not make a file safe to publish. This section is a hint from a developer, not legal advice.
+
+## Reporting a problem
+
+Open an [issue](https://github.com/wbrakowski/Repro-Kit/issues/new/choose) and pick the bug report or the feature request. For a bug it helps to know the version of Repro Kit and of Business Central, the step that failed (collect, create company, export, import, delete) and the lines of **Show Log**. Do not attach a kit file or real data to an issue, not even an anonymized one, see [Personal data](#personal-data).
 
 ## Planned features
 
