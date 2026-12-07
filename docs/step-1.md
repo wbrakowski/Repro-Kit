@@ -24,7 +24,7 @@ Pages
 - `Repro Kit Card`: Code, Description, Root Table ID (lookup on `AllObjWithCaption`, tables only), Root Filter with assist edit (`FilterPageBuilder` on the chosen table), limits (Small Table Limit, default 2,000), part with the tables.
 - `Repro Kit Tables` (list part and list): preview and result.
 
-Permission sets: `Repro Kit` (everything), `Repro Kit - Collect` (read-only use: register and preview, no company creation). Both assignable.
+Permission sets: `Repro Kit` (all functions of the app), `Repro Kit - Collect` (read-only use: register and preview, not enough to create a company). Both assignable. Found in version 0.2.2.0: creating and deleting a company also needs insert and delete permission on `Company`, which neither set grants.
 
 ## Behavior
 

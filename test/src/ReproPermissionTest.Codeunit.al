@@ -88,7 +88,7 @@ codeunit 98635 "Repro Permission Test"
 
     [Test]
     [TransactionModel(TransactionModel::AutoCommit)]
-    procedure CollectSetCannotCreateACompany()
+    procedure CompanyIsNotCreatedWithoutInsertOnCompany()
     var
         Company: Record Company;
         ReproKit: Record "Repro Kit";
@@ -119,11 +119,14 @@ codeunit 98635 "Repro Permission Test"
     procedure CollectSetTakesAPackWithReadableTables()
     var
         TestEntry: Record "Repro Test Entry";
+        TestEntryDetail: Record "Repro Test Entry Detail";
         TempReproKitRecord: Record "Repro Kit Record" temporary;
     begin
         TestEntry := CollectInventoryPack('Repro Test Tables', TempReproKitRecord);
 
         Assert.IsTrue(Library.InKit(TempReproKitRecord, TestEntry), 'The entry of the pack is not in the kit.');
+        Assert.IsTrue(TestEntryDetail.Get(1), 'The detail of the test is missing.');
+        Assert.IsTrue(Library.InKit(TempReproKitRecord, TestEntryDetail), 'The detail of the pack is not in the kit.');
     end;
 
     [Test]
@@ -171,7 +174,7 @@ codeunit 98635 "Repro Permission Test"
         ReproKitCard.Close();
     end;
 
-    // Collects a kit with the inventory pack with Repro Kit - Collect. The pack consists of the test entries and their details.
+    // The inventory pack of the tests consists of the test entries and their details.
     local procedure CollectInventoryPack(TestTableSet: Code[20]; var TempReproKitRecord: Record "Repro Kit Record" temporary) TestEntry: Record "Repro Test Entry"
     var
         TestHeader: Record "Repro Test Header";
@@ -193,7 +196,7 @@ codeunit 98635 "Repro Permission Test"
         Library.CollectKit(ReproKit, TempReproKitRecord);
     end;
 
-    // The user has the permission set of the app, what a basic permission set gives every user, and may read the test tables.
+    // The user has the permission set of the app, execute on all objects, and may read the companies and the test tables.
     local procedure LowerPermissions(AppSet: Code[20]; TestTableSet: Code[20])
     var
         TestHeader: Record "Repro Test Header";

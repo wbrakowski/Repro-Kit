@@ -31,7 +31,7 @@ Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0
 
 When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0, it stays the way you set it.
 
-Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect, preview and export, no companies, no changes to the rules for personal fields). Creating and deleting a repro company also needs insert and delete permission on the list of companies (table `Company`). Neither permission set grants it. SUPER has it, which standard permission set is enough for other users is not checked yet.
+Then assign the permission set `Repro Kit` (all functions of the app) or `Repro Kit - Collect` (collect, preview and export; it is not enough to create a repro company or to change the rules for personal fields). Creating a repro company (**Create Company** and **Import from File**) and deleting it also need insert and delete permission on the list of companies (table `Company`), which neither permission set grants. SUPER has it. Which standard permission set is enough for other users is not checked yet, the tests only cover that creating a company fails without the insert permission.
 
 Install it in every environment that takes part: where the error occurs and where you want to reproduce it. To build it yourself, open `Repro-Kit.code-workspace` in VS Code with the AL Language extension. The app in `test` is only needed for development.
 
@@ -134,7 +134,7 @@ A kit contains real records. When the kit file is written, personal data is repl
 - Dates, amounts, quantities and everything else that is not text.
 - A company created with **Create Company** in the same environment. It is an exact copy, the data does not leave the environment.
 
-**Check before you send.** The action **Personal Fields** on the kit card lists the fields that are replaced in the tables of the kit. **Show All Fields** shows the other text fields. **Replace** adds a field that was missed, **Keep** leaves the real values of a field in the file when the error depends on them. Both decisions hold for all kits of the environment, also for kits of other users. A file with kept fields still says anonymized, so the kept fields are not hidden: the export tells you how many there are, the manifest names them per table, and the import check in the target environment warns about them. Changing the rules needs the permission set **Repro Kit**. With **Repro Kit - Collect** the page shows the rules without the two actions.
+**Check before you send.** The action **Personal Fields** on the kit card lists the fields that are replaced in the tables of the kit. **Show All Fields** shows the other text fields. **Replace** adds a field that was missed, **Keep** leaves the real values of a field in the file when the error depends on them. Both decisions hold for all kits of the environment, also for kits of other users. A file with kept fields still says anonymized, so the kept fields are not hidden: the export tells you how many there are, the manifest names them per table, and the import check in the target environment warns about them. Changing the rules needs the permission set **Repro Kit**. With **Repro Kit - Collect** the page shows the rules with the two actions disabled.
 
 ![The page Repro Kit Personal Fields with the fields that are replaced](docs/images/10-personal-fields.png)
 

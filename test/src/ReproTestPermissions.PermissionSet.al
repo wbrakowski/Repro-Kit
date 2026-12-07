@@ -2,7 +2,8 @@ namespace ReproKit.Test;
 
 using System.Environment;
 
-// What LOGIN, SYSTEM APP - BASIC and D365 BASIC give every user: execute on all objects and the list of companies.
+// Two things that LOGIN, SYSTEM APP - BASIC and D365 BASIC give every user: execute on all objects and the list of companies.
+// Excluding the set Repro Kit here did not take its objects away once that set included Repro Kit - Collect (BC 29.1, cause not known).
 permissionset 98632 "Repro Test Objects"
 {
     Caption = 'Repro Test Objects', Locked = true;
