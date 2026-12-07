@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.0.0 (not released yet)
+## 0.2.0.0 (2026-12-07)
+
+Kit files are anonymized by default, and a kit can bring the inventory and the open entries of the records it uses. The compiled app in the repository root is this version. Upgrading from 0.1.0.0 keeps the kit register and switches **Anonymize on Export** on for the kits that exist.
+
+- Two page tests for the kit card and the page **Repro Kit Personal Fields**, 69 tests.
 
 ### Step 3: entry packs
 
