@@ -82,6 +82,9 @@ Checked with a throwaway Cloud-target app on Business Central 29.1 (sandbox cont
 | Census with `RecordRef.Count()` | 1,929 company tables, no failures, 22 seconds in the demo company. 467 tables with data, 465 of them with at most 2,000 records (26,037 records in total). |
 | Run code in the new company after the copy | Copied data intact. Company initialization did not run in that session type (`Source Code Setup` empty). |
 | `CopyCompany` | Only called inside the report "Copy Company". Not used. |
+| `Data Sensitivity` (data classification) with Cloud target | Not usable (scope OnPrem, compiler error AL0296). Personal fields are recognized by their name. |
+| Insert into ledger tables of the new company | Works with SUPER for G/L, customer, vendor, item ledger, item application and value entries and the detailed customer and vendor entries (50 of 50 records each). The base application permission sets only grant indirect insert on them. |
+| Entry numbers after copying entries | Item ledger, value, item application and warehouse entries: number sequence per company, created from the highest entry number and moved forward when it is behind the table. Customer and vendor ledger entries: number of the next G/L entry, so the G/L entry table decides. |
 
 Still open:
 - First interactive sign-in to a repro company in the web client (does company initialization run and leave the copied setup alone?). Check manually in step 1.

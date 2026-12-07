@@ -19,7 +19,16 @@ codeunit 98610 "Repro Test Library"
         TestSetup: Record "Repro Test Setup";
         TestDocHeader: Record "Repro Test Doc Header";
         TestDocLine: Record "Repro Test Doc Line";
+        TestPerson: Record "Repro Test Person";
+        TestPersonDoc: Record "Repro Test Person Doc";
+        TestNamed: Record "Repro Test Named";
+        FieldRule: Record "Repro Kit Field Rule";
     begin
+        TestPerson.DeleteAll(false);
+        TestPersonDoc.DeleteAll(false);
+        TestNamed.DeleteAll(false);
+        FieldRule.SetRange("Table ID", 98600, 98649);
+        FieldRule.DeleteAll(false);
         TestHeader.DeleteAll(false);
         TestItem.DeleteAll(false);
         TestLine.DeleteAll(false);

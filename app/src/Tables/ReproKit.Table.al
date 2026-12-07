@@ -141,6 +141,18 @@ table 98500 "Repro Kit"
             ToolTip = 'Specifies the environment an imported kit file was created in.';
             Editable = false;
         }
+        field(20; "Anonymize on Export"; Boolean)
+        {
+            Caption = 'Anonymize on Export';
+            ToolTip = 'Specifies that names, addresses, e-mail addresses, phone numbers and bank data are replaced when the kit file is written. The same value gets the same replacement in every table. A company created in this environment is not affected.';
+            InitValue = true;
+        }
+        field(21; Anonymized; Boolean)
+        {
+            Caption = 'Anonymized';
+            ToolTip = 'Specifies that the kit file this kit was imported from was written with replaced personal data.';
+            Editable = false;
+        }
     }
 
     keys

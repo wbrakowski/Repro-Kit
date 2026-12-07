@@ -45,6 +45,12 @@ page 98511 "Repro Kits"
                 field("Delete After"; Rec."Delete After")
                 {
                 }
+                field("Anonymize on Export"; Rec."Anonymize on Export")
+                {
+                }
+                field(Anonymized; Rec.Anonymized)
+                {
+                }
             }
         }
     }

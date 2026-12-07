@@ -28,6 +28,12 @@ Record the results in `concept.md` under "Verified Platform Facts".
 2. `Insert(false, true)` into `Item Ledger Entry`, `Value Entry`, `Cust. Ledger Entry` and their detail tables of the new company: works with SUPER? Which permission does a normal user need? The app does not elevate. Tables that cannot be written are listed as failed, as today.
 3. After a copy with entry packs: post a sales order in the repro company. New entries must get numbers behind the copied ones.
 
+Result (Business Central 29.1 sandbox container, German version, throwaway app with the Cloud target):
+
+1. `Data Sensitivity` has the scope OnPrem (compiler error AL0296). The data classification cannot be read, this source is dropped.
+2. With SUPER, `Insert(false, true)` into a new company works for `G/L Entry`, `Cust. Ledger Entry`, `Detailed Cust. Ledg. Entry`, `Vendor Ledger Entry`, `Detailed Vendor Ledg. Entry`, `Item Ledger Entry`, `Item Application Entry` and `Value Entry` (50 of 50 records each, `Warehouse Entry` is empty in the demo company). The permission sets of the base application only grant indirect insert on these tables. A user without SUPER and without a permission set of their own with direct insert gets these tables listed as failed. Not tested with such a user.
+3. Item ledger, value, item application and warehouse entries take their number from a number sequence per company. The sequence is created on first use from the highest entry number in the table and is moved forward when it is behind the table (`Sequence No. Mgt.`). After copying the 50 highest entries, a session in the new company got last + 1 for each of these tables. Customer and vendor ledger entries are different: they take the number of the next G/L entry (last G/L entry + 1). Without G/L entries the counter starts at 1 and can run into a copied entry. The open entries pack therefore also takes the G/L entry with the highest number, see part B.
+
 ## Part A: Anonymization on Export
 
 ### Scope
@@ -165,6 +171,19 @@ In the demo company: one sales order with an item on stock and a customer with o
 ## Delivery
 
 One pull request each, merge commit, branch deleted: (1) this work order and the new step order in `concept.md`, (2) anonymization, (3) entry packs, (4) release 0.2.0.0 with CHANGELOG (version and date), versions in `app/app.json` and `test/app.json`, new `.app` in the repository root, README sections "Personal data", "Known limits" and "Planned features".
+
+## Deviations from this Work Order
+
+Anonymization
+
+- The data classification is not used (see "Verify First"). The category Classified does not exist.
+- A relation to a field outside the primary key is not a reference. The sales header points with "Sell-to Customer Name" to the name of the customer, not to its number. Such a field is treated like any other text field, and because both sides get the same replacement the link still holds.
+- An identity number also makes a table a person table. Registration numbers count as identity numbers ("Registration No.", "Registration Number"), "user" counts as a party word.
+- Names that contain a technical word (file name, folder, workspace, package, layout, template) are never replaced.
+- A value in an e-mail field that has no `@` is replaced like a text.
+- The page has no action to add a field. "Show All Fields" lists every field that could be replaced, and Replace works on any of them. Replace on a field that is replaced anyway and Keep on a field that stays anyway store no rule.
+- An upgrade codeunit switches "Anonymize on Export" on for kits that exist before version 0.2.0.0. Without it they would export real data.
+- Checked with a kit for one sales order of the demo company (444 tables, 18,747 records): 75 real names, addresses, e-mail addresses and phone numbers of customers, vendors, contacts, employees, salespeople and the company were searched in the file. What was still found: company names in free text (descriptions of posted lines and expenses, transaction texts of bank statements), in a field without a name word (the organization of a participant) and in the name field of tables that have no address, e-mail, phone, bank or identity field (manufacturers, accounts), and one name that is also a city. No name of a person, no address, no e-mail address and no phone number was left.
 
 ## Not in This Step
 

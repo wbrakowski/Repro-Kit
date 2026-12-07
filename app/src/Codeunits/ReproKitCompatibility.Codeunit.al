@@ -11,6 +11,7 @@ codeunit 98522 "Repro Kit Compatibility"
         BaseApplicationIdTok: Label '437dbf0e-84ff-417a-965d-ed2bb9650972', Locked = true;
         MicrosoftTok: Label 'Microsoft', Locked = true;
         NoKitCodeErr: Label 'The file has no kit code.';
+        NotAnonymizedMsg: Label 'The file is not anonymized. It can contain real names, addresses, e-mail addresses, phone numbers and bank data.';
         CannotCreateErr: Label 'The company cannot be created: %1', Comment = '%1=reason';
         KitHasCompanyErr: Label 'The kit %1 already has the company %2.', Comment = '%1=kit code, %2=company name';
         KitIsReplacedMsg: Label 'The kit %1 exists in the register without a company. Its register entry is replaced.', Comment = '%1=kit code';
@@ -26,6 +27,7 @@ codeunit 98522 "Repro Kit Compatibility"
         CheckLines.Reset();
         CheckLines.DeleteAll();
         CheckKit(Manifest, CheckLines);
+        CheckAnonymized(Manifest, CheckLines);
         CheckVersion(Manifest, CheckLines);
         CheckCountry(Manifest, CheckLines);
         CheckApps(Manifest, CheckLines);
@@ -98,6 +100,12 @@ codeunit 98522 "Repro Kit Compatibility"
         ReproCompanyMgt: Codeunit "Repro Company Mgt.";
     begin
         ReproCompanyMgt.CheckCanCreate(NewKit);
+    end;
+
+    local procedure CheckAnonymized(Manifest: JsonObject; var CheckLines: Record "Repro Kit Check Line" temporary)
+    begin
+        if not Json.GetBoolean(Manifest, 'anonymized') then
+            AddLine(CheckLines, CheckLines.Severity::Warning, NotAnonymizedMsg);
     end;
 
     local procedure CheckVersion(Manifest: JsonObject; var CheckLines: Record "Repro Kit Check Line" temporary)
