@@ -1,5 +1,7 @@
 # Step 3: Anonymization on Export and Entry Packs
 
+> Historical work order, kept as a record of how the app was built. It is not updated. The current state is in [README.md](../../README.md) and [concept.md](../concept.md).
+
 Read `concept.md`, `step-2.md` and `.github/copilot-instructions.md` first. This step adds two independent features. Part A lets a kit file leave an environment without real personal data. Part B copies selected ledger entries so that errors that need inventory or balances can be reproduced. Findings, neutralizing, user mapping and the rule file stay out (steps 4 and 5).
 
 Free object ids: app 98537 to 98599, test app 98619 and 98621 to 98649. Ids continue at 98537 and 98621.

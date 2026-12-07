@@ -72,7 +72,7 @@ Kit files are anonymized by default, and a kit can bring the inventory and the o
 - **Create Company** in the same environment is not affected, it stays an exact copy.
 - 15 more tests, 56 tests.
 
-Not replaced: numbers and codes that identify a record (customer number, user id), post code and city, free text such as descriptions and comments, BLOB contents, dates, amounts. See [docs/step-3.md](docs/step-3.md).
+Not replaced: numbers and codes that identify a record (customer number, user id), post code and city, free text such as descriptions and comments, BLOB contents, dates, amounts. See [docs/history/step-3.md](docs/history/step-3.md).
 
 ## 0.1.0.0 (2026-12-06)
 

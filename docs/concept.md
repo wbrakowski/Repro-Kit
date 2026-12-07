@@ -37,14 +37,14 @@ Input: a root table and a filter on it (standard filter dialog), for example one
    - The rule is repeated until nothing new is found.
    - Narrowing: `Table Relations Metadata` does not contain `where(X = field(Y))` filters. When following a relation in either direction, primary key fields with the same name on both sides are filtered as well (document type of line and header).
    - Limits: 1,000 records per relation step, 100,000 records per kit. Reaching a limit never fails silently, it is shown as "truncated" in the preview.
-5. **Entry packs** (optional, per kit): after the relation rule, a pack adds the ledger entries of the records the kit uses. "Include Inventory": item ledger, value, item application and warehouse entries per item. "Include Open Entries": open customer and vendor ledger entries with their detailed entries, plus the last G/L entry so that new entries get free numbers. A record is used when it was taken as root, reference or detail, or when such a record or one of its details in a small table points to it. Records that are only there through the size rule get no entries. All entries of one record or none: above 10,000 entries per record and table, or when the kit limit is reached, the record gets nothing and the table line says so. Entries are not starting points for the relation rule. Details in [step-3.md](step-3.md).
+5. **Entry packs** (optional, per kit): after the relation rule, a pack adds the ledger entries of the records the kit uses. "Include Inventory": item ledger, value, item application and warehouse entries per item. "Include Open Entries": open customer and vendor ledger entries with their detailed entries, plus the last G/L entry so that new entries get free numbers. A record is used when it was taken as root, reference or detail, or when such a record or one of its details in a small table points to it. Records that are only there through the size rule get no entries. All entries of one record or none: above 10,000 entries per record and table, or when the kit limit is reached, the record gets nothing and the table line says so. Entries are not starting points for the relation rule. Details in [history/step-3.md](history/step-3.md).
 6. **Preview**: one line per table with number of records and reason (root, reference, detail, small table, dimension set, entry pack, skipped), plus truncations. Nothing is copied before the user has seen it.
 
 Collect and Preview, Export to File and Create Company run the collection in a background session. The web client session only waits and shows the current step, so a collection that stops does not end the user session. Every step is written to a log, the last entry shows where a collection stopped. A test run cannot start sessions: the test app switches to the calling session through the event `OnBeforeCollect`.
 
 ## Copying
 
-- Create the company (`Company.Insert`), write the register entry (table without company scope, with the company id) and the marker record inside the new company.
+- Create the company (`Company.Insert`), write the register entry (table without company scope, with the company id) and the marker record inside the new company, all in one transaction: when the marker cannot be written, no company is left behind.
 - For every collected record: open the same table in the new company (`RecordRef.Open(TableNo, false, CompanyName)`), copy all fields of class Normal that are not removed, set `SystemId`, `Insert(false, true)`. No triggers, no validation.
 - Field types: step 1 copies everything except BLOB, Media and MediaSet (listed as "not copied"). The file format in step 2 adds BLOB as Base64 and writes DateFormula and Duration culture-invariant. Media and MediaSet stay excluded, RecordId follows later.
 - Fields and tables that do not exist in the target (app missing) are skipped and listed.
@@ -59,13 +59,16 @@ Only companies created by this app. All of these must hold: name starts with `RE
 - Collecting only reads and may run in production.
 - Creating and deleting a repro company is refused in a Business Central online production environment. On-premises installations cannot be told apart; there the design is the safeguard: existing companies are never written to and only own companies can be deleted.
 - The app does not elevate permissions.
+- Creating and deleting a company needs the system permissions "Create a new company" and "Delete a company" plus insert and delete on the table `Company`, which the permission set `Company - Edit` holds. Neither Repro Kit set grants them. Create Company, Import from File and Delete Company check this first and say so before anything is collected or written. Checked in a 29.1 container with D365 BASIC plus these rights and with D365 BUS FULL ACCESS; a user with only Modify on `Company` (D365 TEAM MEMBER) is not tested.
 
 ## Pages
 
-- **Repro Kits** (list, the register): New Kit, Collect and Preview, Create Company, Open Company, Keep, Delete Company, Export to File, Import from File, Show Log.
+- **Repro Kits** (list, the register): New Kit, Collect and Preview, Create Company, Open Company, Delete Company, Delete Expired Companies, Export to File, Import from File, Show Log. The fields Keep, Delete After and Anonymize on Export are in the list.
+- **Repro Kit** (card): the same actions plus Choose Record and Personal Fields, the entry pack switches and the company data.
 - **Repro Kit Tables** (preview and result): table, records, reason, truncated, copied, failed.
 - **Repro Kit Import Check**: what differs between the file and the environment, shown before anything is written.
 - **Repro Kit Log**: the steps of the last collection.
+- **Repro Kit Personal Fields**: the fields that are replaced in the file, with Keep and Replace.
 - **Repro Kit Findings** (from step 4): what is missing or different, in plain language.
 - **Repro Kit Rules** (from step 5): include a table completely, exclude a table, include a large table with a filter, entry packs, neutralize rules. Import and export as file.
 
@@ -89,8 +92,8 @@ Checked with a throwaway Cloud-target app on Business Central 29.1 (sandbox cont
 
 Still open:
 - First interactive sign-in to a repro company in the web client (does company initialization run and leave the copied setup alone?). Check manually in step 1.
-- Company creation inside a rolled-back test: the container test runner could not connect, not verified. The integration test in step 1 uses `AutoCommit` and cleans up itself.
-- Real Business Central online: permissions of a normal user for creating and deleting a company (the standard page requires SUPER for some actions) and for inserting into ledger tables. Needed from step 6, inserting into ledger tables is checked in step 3.
+- Company creation inside a rolled-back test: the container test runner could not connect, not verified. The tests that create a company use `AutoCommit` and clean up themselves.
+- Real Business Central online: permissions of a normal user for creating and deleting a company and for inserting into ledger tables. In a container the company permissions are checked (see Safety), online the license also limits what a user may do. Permission sets that are assigned for one company only do not apply in the new company and are not tested.
 - Small bug fix, later: records that other apps reject on insert (found: table "Expense" 6900, 62 of 72 records with status Released are refused, copy and import). Idea: insert with the accepted status first and set the real status afterwards, per table. Only the first error text per table is kept, so a full list of affected tables needs a census over a bigger kit.
 
 ## Known Limits (must be shown, not hidden)
@@ -103,21 +106,24 @@ Still open:
 - A detail table is only searched when the relation field is the first field of a key.
 - Apps missing in the target lose their tables, fields and logic. The check before import lists them.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
-- The size rule also brings personal data (employees, bank accounts) and interface setups with live addresses. Anonymization on export replaces names, street addresses, e-mail addresses, phone numbers, bank data, identity numbers and user names in the kit file, recognized by the field name, user names also by the table a field points to. A user name is the only value that is replaced in keys and references as well, the same way everywhere. BLOB fields are left empty. Not replaced: other numbers and codes that identify a record, post code and city, free text, and names in fields the rules do not recognize (see [step-3.md](step-3.md)). A company created in the same environment is an exact copy. Until neutralizing (step 4) exists, interface setups are copied as they are. A test system copied from production holds the same personal data as production.
+- The size rule also brings personal data (employees, bank accounts) and interface setups with live addresses. Anonymization on export replaces names, street addresses, e-mail addresses, phone numbers, bank data, identity numbers and user names in the kit file, recognized by the field name, user names also by the table a field points to. A user name is the only value that is replaced in keys and references as well, the same way everywhere. BLOB fields are left empty. Not replaced: other numbers and codes that identify a record, post code and city, free text, and names in fields the rules do not recognize (see [history/step-3.md](history/step-3.md)). A company created in the same environment is an exact copy. Until neutralizing (step 4) exists, interface setups are copied as they are. A test system copied from production holds the same personal data as production.
+- Creating or deleting a company needs rights the standard sets for normal users do not have, see Safety. The new company is filled with the permissions of the user, so a table the user may not insert into stays empty there.
 - Timestamps (`SystemCreatedAt` and so on) are set by the platform on insert.
 - `Insert(false, true)` skips the table triggers, but database trigger events of other apps still run and can reject a record. Found in step 2: the table "Expense" (6900) refuses expenses whose expense report has the status Released ("Status must be equal to 'Open'"). 62 of 72 records of the demo company were not imported. The first error text per table is shown in "Skip Reason" of the kit table line, the number in "No. of Failed Records". Such records are not retried in another order.
 
 ## Steps
 
+The work orders of steps 1 to 3 are kept in [history](history/) as a record. They are not updated.
+
 0. Spike: done, see "Verified Platform Facts".
-1. **Core in one environment** (done): collect from a root record, preview, copy into a new company in the same database, register, delete. See `step-1.md`.
-2. **Kit file** (done, published as version 0.1.0.0): export and import (zip with manifest and one file per table), compatibility check, BLOB, DateFormula, Duration, report of missing tables and fields. See `step-2.md`.
-3. **Anonymization on export and entry packs**: personal data is replaced when the kit file is written, the same way in every table. Selectable packs copy the inventory entries of the items in the kit and the open customer and vendor entries. See `step-3.md`.
+1. **Core in one environment** (done): collect from a root record, preview, copy into a new company in the same database, register, delete. See [history/step-1.md](history/step-1.md).
+2. **Kit file** (done, published as version 0.1.0.0): export and import (zip with manifest and one file per table), compatibility check, BLOB, DateFormula, Duration, report of missing tables and fields. See [history/step-2.md](history/step-2.md).
+3. **Anonymization on export and entry packs** (done): personal data is replaced when the kit file is written, the same way in every table. Selectable packs copy the inventory entries of the items in the kit and the open customer and vendor entries. See [history/step-3.md](history/step-3.md).
 4. **Findings and neutralizing**: FlowField comparison (FlowFields of the collected records are calculated in the source, stored in the kit and compared after import, for example inventory 12 in the source and 0 in the kit), neutralize rules, user mapping (setup of the reporting user applied to the test user).
 5. **Rules**: rule table with file import and export (tables, anonymization fields, further entry packs).
 6. **Production**: Business Central online permissions, company-related rows in shared tables (feature switches, application area).
 7. Optional: interface for scripts and agents (one facade with JSON in and out, web service, dry run).
-8. Release: README, changelog, repository list, blog post.
+8. Release: README, changelog, repository list, blog post (the repository is public, announcement pending).
 
 ## Decisions
 
@@ -126,6 +132,6 @@ Confirmed by the owner: own app in an own repository, name Repro Kit, id range 9
 Proposed defaults, not confirmed yet:
 1. Only "new empty company" as import target.
 2. Threshold 2,000 records, entry tables excluded from the size rule.
-3. No kits from production before anonymization exists (step 3), warning in the page, not a block.
+3. Anonymization on export exists (step 3) and is on by default. The README warns about personal data, the app does not block a kit from production.
 4. Blank endpoint and credential fields by default from step 4.
 5. Inventory and balances: entry packs in step 3, report as finding in step 4.

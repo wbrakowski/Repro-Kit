@@ -1,5 +1,7 @@
 # Step 2: Kit File
 
+> Historical work order, kept as a record of how the app was built. It is not updated. The current state is in [README.md](../../README.md) and [concept.md](../concept.md).
+
 Read `concept.md`, `step-1.md` and `.github/copilot-instructions.md` first. This step lets a kit travel: export the collected records of a kit into one file, import that file in another environment into a new repro company. Findings, neutralizing, rules and anonymization stay out (steps 3 to 5).
 
 ## File Format
