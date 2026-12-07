@@ -1,8 +1,15 @@
 # Changelog
 
-## 0.2.2.0 (2026-12-07)
+## 0.3.0.0 (2026-12-07)
 
-The compiled app in the repository root is this version.
+The compiled app in the repository root is this version. A file written by an older version still imports.
+
+- **No company without a marker.** The marker that tells a repro company apart was written after the company had been saved. When writing it failed, for example for a user with **Repro Kit - Collect** who may create companies through another permission set, the company stayed without a marker: **Delete Company** refused it and **Create Company** said the kit already has a company. The company, the marker and the register entry are now saved together or not at all.
+- **Missing permissions are named first.** **Create Company**, **Import from File** and **Delete Company** check the permission to create and delete companies and the permission set **Repro Kit** before anything is collected or written, and say which of the two is missing. The import check lists it as a blocking line. Before, a kit was collected first and the action failed afterwards with a general permission error.
+- **Which permissions create a company.** Checked with tests: the permission set **Repro Kit** together with the system permissions "Create a new company" and "Delete a company" and insert and delete permission on the table `Company`. Insert permission on the table alone is not enough. Microsoft's set `Company - Edit` holds them, and standard sets such as `D365 BUS FULL ACCESS` include it. The README lists the sets.
+- Five more tests, 100 tests: create and delete a company with `D365 BASIC` plus the company permissions and with `D365 BUS FULL ACCESS`, no company is left behind when the marker cannot be written (once through missing permission, once through an error on insert), and records of a table without insert permission are counted as failed. Not covered: Business Central online and permission sets that are assigned for one company only.
+
+## 0.2.2.0 (2026-12-07)
 
 - **Export and import check without a wide permission set.** Writing a kit file and checking a file before the import read the list of installed apps. The permission sets **Repro Kit** and **Repro Kit - Collect** did not grant this, so a user who had only one of them and a basic permission set got a permission error. Both sets now include read permission on the installed apps.
 - **Repro Kit** includes **Repro Kit - Collect** instead of repeating its lines. The permissions are the same as before.

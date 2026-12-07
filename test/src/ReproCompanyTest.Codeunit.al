@@ -84,6 +84,31 @@ codeunit 98612 "Repro Company Test"
 
     [Test]
     [TransactionModel(TransactionModel::AutoCommit)]
+    procedure NoCompanyIsLeftBehindWhenTheMarkerCannotBeWritten()
+    var
+        Company: Record Company;
+        ReproKit: Record "Repro Kit";
+        TestMarkerBlock: Codeunit "Repro Test Marker Block";
+        CompanyExists: Boolean;
+    begin
+        Cleanup();
+        ReproKit := Library.CreateKit('TEST-NOMARK', Library.CreateHeader('H1'), 0);
+        Commit();
+        BindSubscription(TestMarkerBlock);
+
+        asserterror ReproCompanyMgt.CreateCompany(ReproKit);
+
+        Assert.ExpectedError('The test refuses the marker.');
+        UnbindSubscription(TestMarkerBlock);
+        CompanyExists := Company.Get('REPRO-TEST-NOMARK');
+        ReproKit.Get('TEST-NOMARK');
+        Cleanup();
+        Assert.IsFalse(CompanyExists, 'A company without a marker was left behind.');
+        Assert.IsTrue(IsNullGuid(ReproKit."Company Id"), 'The kit points to a company that was not created.');
+    end;
+
+    [Test]
+    [TransactionModel(TransactionModel::AutoCommit)]
     procedure KitCopiesIntoNewCompanyAndCompanyIsDeleted()
     var
         TestHeader: Record "Repro Test Header";
@@ -159,6 +184,7 @@ codeunit 98612 "Repro Company Test"
         Library.RemoveTestKit('TEST-NOREG');
         Library.RemoveTestKit('TEST-ID');
         Library.RemoveTestKit('TEST-MARKER');
+        Library.RemoveTestKit('TEST-NOMARK');
         Library.RemoveTestKit('TEST-INT');
         Library.ClearData();
         Commit();

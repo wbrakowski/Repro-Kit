@@ -59,6 +59,8 @@ codeunit 98635 "Repro Permission Test"
         Library.ClearData();
         TestPerson := CreatePerson();
         LowerPermissions('Repro Kit', 'Repro Test Tables');
+        // Without the company permissions the check reports that the file cannot be imported.
+        PermissionsMock.Assign('Repro Test Company');
         ReproKit := Library.CreateKit('T1', TestPerson, 0);
         Exporter.BuildKit(ReproKit, TempBlob);
 
@@ -103,8 +105,7 @@ codeunit 98635 "Repro Permission Test"
 
         asserterror ReproKitMgt.CreateCompany(ReproKit);
 
-        Assert.ExpectedError('Sorry, the current permissions prevented the action.');
-        Assert.ExpectedError('Company Insert');
+        Assert.ExpectedError('You do not have permission to create and delete companies.');
         // The state is read and cleaned up before it is checked, so that a failing check leaves nothing behind.
         PermissionsMock.ClearAssignments();
         CompanyExists := Company.Get('REPRO-TEST-PERM');
@@ -113,6 +114,65 @@ codeunit 98635 "Repro Permission Test"
         Assert.IsTrue(KitExists, 'The kit is gone.');
         Assert.IsFalse(CompanyExists, 'A company was left behind.');
         Assert.AreNotEqual(ReproKit.Status::"Company Created", ReproKit.Status, 'The kit says that it has a company.');
+    end;
+
+    [Test]
+    [TransactionModel(TransactionModel::AutoCommit)]
+    procedure FullSetWithABasicSetAndTheCompanyPermissionsCreatesAndDeletesACompany()
+    begin
+        CreateAndDeleteCompany('TEST-PERM-FULL', 'D365 BASIC', 'Repro Test Company');
+    end;
+
+    [Test]
+    [TransactionModel(TransactionModel::AutoCommit)]
+    procedure FullSetWithAStandardSetForBusinessUsersCreatesAndDeletesACompany()
+    begin
+        CreateAndDeleteCompany('TEST-PERM-STD', 'D365 BUS FULL ACCESS', '');
+    end;
+
+    [Test]
+    [TransactionModel(TransactionModel::AutoCommit)]
+    procedure CollectSetWithInsertOnCompanyLeavesNoCompanyWithoutMarker()
+    var
+        Company: Record Company;
+        ReproKit: Record "Repro Kit";
+        ReproKitMgt: Codeunit "Repro Kit Mgt.";
+        CompanyExists: Boolean;
+        HasMarker: Boolean;
+    begin
+        ReproKit := CreateOrderKit('TEST-PERM-MARK');
+        LowerPermissionsForCompany('Repro Kit - Collect', 'D365 BASIC', 'Repro Test Company', true);
+
+        asserterror ReproKitMgt.CreateCompany(ReproKit);
+
+        Assert.ExpectedError('Creating and deleting a repro company needs the permission set Repro Kit.');
+        PermissionsMock.ClearAssignments();
+        CompanyExists := Company.Get('REPRO-TEST-PERM-MARK');
+        if CompanyExists then
+            HasMarker := CompanyHasMarker('REPRO-TEST-PERM-MARK');
+        Cleanup();
+        Assert.IsFalse(CompanyExists and not HasMarker, 'A company without the marker of its kit was left behind. The app cannot delete it.');
+    end;
+
+    [Test]
+    [TransactionModel(TransactionModel::AutoCommit)]
+    procedure RecordsOfATableWithoutInsertPermissionAreCountedAsFailed()
+    var
+        ReproKit: Record "Repro Kit";
+        ReproKitTable: Record "Repro Kit Table";
+        ReproKitMgt: Codeunit "Repro Kit Mgt.";
+    begin
+        ReproKit := CreateOrderKit('TEST-PERM-READ');
+        LowerPermissionsForCompany('Repro Kit', 'D365 BASIC', 'Repro Test Company', false);
+
+        ReproKitMgt.CreateCompany(ReproKit);
+
+        PermissionsMock.ClearAssignments();
+        ReproKitTable.Get('TEST-PERM-READ', Database::"Repro Test Line");
+        Cleanup();
+        Assert.AreEqual(ReproKit.Status::"Company Created", ReproKit.Status, 'The company was not created.');
+        Assert.AreEqual(0, ReproKitTable."No. of Copied Records", 'A line was copied without insert permission.');
+        Assert.AreEqual(1, ReproKitTable."No. of Failed Records", 'The line that could not be written is not counted as failed.');
     end;
 
     [Test]
@@ -208,6 +268,65 @@ codeunit 98635 "Repro Permission Test"
         Assert.IsFalse(TestHeader.WritePermission(), 'The permissions were not lowered.');
     end;
 
+    // StandardSet is a set of Microsoft, CompanySet adds the company permissions when the standard set does not include them.
+    local procedure LowerPermissionsForCompany(AppSet: Code[20]; StandardSet: Code[20]; CompanySet: Code[20]; MayWriteTestTables: Boolean)
+    begin
+        LowerPermissions(AppSet, 'Repro Test Tables');
+        PermissionsMock.Assign(StandardSet);
+        if CompanySet <> '' then
+            PermissionsMock.Assign(CompanySet);
+        if MayWriteTestTables then
+            PermissionsMock.Assign('Repro Test Write');
+    end;
+
+    local procedure CreateAndDeleteCompany(KitCode: Code[20]; StandardSet: Code[20]; CompanySet: Code[20])
+    var
+        Company: Record Company;
+        ReproKit: Record "Repro Kit";
+        ReproKitTable: Record "Repro Kit Table";
+        ReproKitMgt: Codeunit "Repro Kit Mgt.";
+        NewCompanyName: Text[30];
+        HasMarker: Boolean;
+        StillExists: Boolean;
+    begin
+        ReproKit := CreateOrderKit(KitCode);
+        LowerPermissionsForCompany('Repro Kit', StandardSet, CompanySet, true);
+
+        ReproKitMgt.CreateCompany(ReproKit);
+        NewCompanyName := ReproKit."Company Name";
+        HasMarker := CompanyHasMarker(NewCompanyName);
+        ReproKitTable.Get(KitCode, Database::"Repro Test Line");
+        ReproKitMgt.DeleteCompany(ReproKit);
+
+        PermissionsMock.ClearAssignments();
+        StillExists := Company.Get(NewCompanyName);
+        Cleanup();
+        Assert.IsTrue(HasMarker, 'The new company does not carry the marker of its kit.');
+        Assert.AreEqual(1, ReproKitTable."No. of Copied Records", 'The line was not copied.');
+        Assert.AreEqual(0, ReproKitTable."No. of Failed Records", 'A line could not be written.');
+        Assert.IsFalse(StillExists, 'The company was not deleted.');
+        Assert.AreEqual(ReproKit.Status::"Company Deleted", ReproKit.Status, 'Wrong status after deleting.');
+    end;
+
+    local procedure CreateOrderKit(KitCode: Code[20]) ReproKit: Record "Repro Kit"
+    var
+        TestLine: Record "Repro Test Line";
+    begin
+        Cleanup();
+        Library.CreateItem('I1', '');
+        Library.CreateLine('H1', 10000, TestLine.Type::Item, 'I1');
+        ReproKit := Library.CreateKit(KitCode, Library.CreateHeader('H1'), 0);
+        Commit();
+    end;
+
+    local procedure CompanyHasMarker(CompanyNameToCheck: Text[30]): Boolean
+    var
+        ReproCompanyMarker: Record "Repro Company Marker";
+    begin
+        ReproCompanyMarker.ChangeCompany(CompanyNameToCheck);
+        exit(not ReproCompanyMarker.IsEmpty());
+    end;
+
     local procedure CreatePerson() TestPerson: Record "Repro Test Person"
     begin
         TestPerson.Init();
@@ -219,6 +338,10 @@ codeunit 98635 "Repro Permission Test"
     local procedure Cleanup()
     begin
         Library.RemoveTestKit('TEST-PERM');
+        Library.RemoveTestKit('TEST-PERM-FULL');
+        Library.RemoveTestKit('TEST-PERM-STD');
+        Library.RemoveTestKit('TEST-PERM-MARK');
+        Library.RemoveTestKit('TEST-PERM-READ');
         Library.ClearData();
         Commit();
     end;

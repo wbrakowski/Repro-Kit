@@ -52,3 +52,27 @@ permissionset 98634 "Repro Test Tables"
     Permissions =
         tabledata "Repro Test Entry Detail" = R;
 }
+
+// What the standard set Company - Edit gives, which sets like D365 BUS FULL ACCESS include.
+// Insert on the table alone is not enough: without the system permission the platform refuses with "Create a new company".
+permissionset 98636 "Repro Test Company"
+{
+    Caption = 'Repro Test Company', Locked = true;
+    Assignable = true;
+
+    Permissions =
+        system "Create a new company" = X,
+        system "Delete a company" = X,
+        tabledata Company = IMD;
+}
+
+permissionset 98637 "Repro Test Write"
+{
+    Caption = 'Repro Test Write', Locked = true;
+    Assignable = true;
+
+    Permissions =
+        tabledata "Repro Test Header" = IMD,
+        tabledata "Repro Test Item" = IMD,
+        tabledata "Repro Test Line" = IMD;
+}
