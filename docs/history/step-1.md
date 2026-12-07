@@ -1,5 +1,7 @@
 # Step 1: Core in One Environment
 
+> Historical work order, kept as a record of how the app was built. It is not updated. The current state is in [README.md](../../README.md) and [concept.md](../concept.md).
+
 Read `concept.md` and `.github/copilot-instructions.md` first. This step delivers the smallest useful version: pick a record, see what would be copied, copy it into a new company in the same database, delete that company again. No file export, no rules, no neutralizing yet.
 
 ## Objects (app, ids from 98500)

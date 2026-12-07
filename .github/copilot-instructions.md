@@ -1,7 +1,7 @@
 # Repro Kit - Copilot Instructions
 
 ## Project Overview
-Business Central AL extension (v29.0, Cloud target). It copies a record together with everything the record needs to behave the same way into a new company ("repro company"), in the same environment or through a file into another environment, and deletes that company again afterwards. Main audience: normal users working in the web client. The design, the verified platform facts and the delivery steps are in `docs/concept.md`; read it before changing anything. Work orders per step are in `docs/step-<n>.md`.
+Business Central AL extension (v29.0, Cloud target). It copies a record together with everything the record needs to behave the same way into a new company ("repro company"), in the same environment or through a file into another environment, and deletes that company again afterwards. Main audience: normal users working in the web client. The design, the verified platform facts and the delivery steps are in `docs/concept.md`; read it before changing anything. The work orders of steps 1 to 3 are in `docs/history/step-<n>.md` as a record.
 
 ## Public Repository: No Customer or Employer Internals
 This repository is public. Nothing that belongs to a customer or to the author's employer may end up here, in any file (code, tests, comments, README, CHANGELOG, docs, these instructions, commit messages, PR texts, screenshots):
@@ -17,7 +17,7 @@ Before every commit, search the changed files for such names. If one is found, r
 ## Repo Layout
 - `app/`: main app, id range 98500-98599, namespace `ReproKit`.
 - `test/`: separate AL test app, id range 98600-98649, namespace `ReproKit.Test`, depends on `app` plus Microsoft's `Library Assert`, `Any` and `Permissions Mock`.
-- `docs/`: concept and work orders.
+- `docs/`: concept, screenshots and `history/` with the work orders of steps 1 to 3.
 - `app/` and `test/` are sibling folders so the AL compiler never merges them. Open both via `Repro-Kit.code-workspace`.
 
 ## Rules That Must Not Be Broken

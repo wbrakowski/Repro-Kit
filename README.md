@@ -55,7 +55,7 @@ Install it in every environment that takes part: where the error occurs and wher
 3. Choose **Create Company**. A company named `REPRO-` plus the kit code is created and the records are copied into it.
 4. Choose **Open Company** to work in it, and **Delete Company** when you are done. Only companies created by Repro Kit can be deleted.
 
-![A new kit for a sales order](docs/images/01-kit-card.png)
+![The kit card with the entry pack switches and Anonymize on Export](docs/images/01-kit-card.png)
 
 ![A collected kit with its tables](docs/images/02-kit-collected.png)
 
@@ -188,7 +188,7 @@ Open an [issue](https://github.com/wbrakowski/Repro-Kit/issues/new/choose) and p
 - `Waldemar Brakowski_Repro Kit_0.3.0.0.app`: the compiled app
 - `app/`: the extension
 - `test/`: automated tests (AL Test Toolkit)
-- `docs/`: concept and the screenshots used here
+- `docs/`: concept, the screenshots used here and `history/` with the work orders of the first three steps
 
 Open `Repro-Kit.code-workspace` in VS Code to work on both projects.
 
