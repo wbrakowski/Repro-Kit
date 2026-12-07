@@ -300,6 +300,9 @@ codeunit 98542 "Repro Kit Field Classifier"
         TableMetadata: Record "Table Metadata";
         RecRef: RecordRef;
     begin
+        // A system table cannot be opened in the cloud.
+        if TableID >= 2000000000 then
+            exit(0);
         if not TableMetadata.Get(TableID) then
             exit(0);
         if TableMetadata.ObsoleteState = TableMetadata.ObsoleteState::Removed then

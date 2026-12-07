@@ -83,8 +83,8 @@ codeunit 98621 "Repro Anonymizer Test"
         TestUserLink: Record "Repro Test User Link";
         TempLinkField: Record "Repro Kit Personal Field" temporary;
     begin
-        // The fields are checked in the order of their numbers, so the search starts at the far end of the chain
-        // and inside the circle. The answer must be the same as for a search that starts next to the user setup.
+        // The fields are checked in the order of their numbers, so the search starts at "Link 1", the head of the longest chain,
+        // and inside the circle at "Loop B". The answer must be the same as for a search that starts next to the user setup.
         Library.ClearData();
 
         Classifier.GetFields(Database::"Repro Test User Link", TempLinkField);
@@ -106,6 +106,8 @@ codeunit 98621 "Repro Anonymizer Test"
         TempLinkField: Record "Repro Kit Personal Field" temporary;
     begin
         // The key of the team starts with the user name, although the team code has the lower field number.
+        // The test holds the behavior. It passed before the first key field was read from the key,
+        // because the platform names the field of this relation itself.
         Library.ClearData();
 
         Classifier.GetFields(Database::"Repro Test User Link", TempLinkField);
@@ -698,6 +700,7 @@ codeunit 98621 "Repro Anonymizer Test"
 
         ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 1, 0, 0));
 
+        // The tag is removed before the checks, so it does not stay when a check fails.
         RemoveUpgradeTag(TagCode);
         Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
         Assert.IsTrue(ReproKit."Anonymize on Export", 'A kit from before version 0.2 still exports real data.');
@@ -710,6 +713,9 @@ codeunit 98621 "Repro Anonymizer Test"
         ReproKitUpgrade: Codeunit "Repro Kit Upgrade";
         UpgradeTag: Codeunit "Upgrade Tag";
         TagCode: Code[250];
+        HasTag: Boolean;
+        KitFound: Boolean;
+        AnonymizeAfterUpgrade: Boolean;
     begin
         // Version 0.2.0.0 ran the step without an upgrade tag. A kit that was switched off there on purpose stays off.
         Library.ClearData();
@@ -717,14 +723,16 @@ codeunit 98621 "Repro Anonymizer Test"
         TagCode := GetNewUpgradeTag();
 
         ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 2, 0, 0));
-
-        Assert.IsTrue(UpgradeTag.HasDatabaseUpgradeTag(TagCode), 'The upgrade tag was not set.');
-        Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
-        Assert.IsFalse(ReproKit."Anonymize on Export", 'The upgrade from version 0.2.0.0 switched the anonymization on again.');
-
+        HasTag := UpgradeTag.HasDatabaseUpgradeTag(TagCode);
+        KitFound := ReproKit.Get('T-UPG');
+        AnonymizeAfterUpgrade := ReproKit."Anonymize on Export";
         ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 1, 0, 0));
 
+        // The tag is removed before the checks, so it does not stay when a check fails.
         RemoveUpgradeTag(TagCode);
+        Assert.IsTrue(HasTag, 'The upgrade tag was not set.');
+        Assert.IsTrue(KitFound, 'The kit is missing.');
+        Assert.IsFalse(AnonymizeAfterUpgrade, 'The upgrade from version 0.2.0.0 switched the anonymization on again.');
         Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
         Assert.IsFalse(ReproKit."Anonymize on Export", 'The step ran although its upgrade tag is set.');
     end;
