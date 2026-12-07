@@ -11,7 +11,7 @@ codeunit 98522 "Repro Kit Compatibility"
         BaseApplicationIdTok: Label '437dbf0e-84ff-417a-965d-ed2bb9650972', Locked = true;
         MicrosoftTok: Label 'Microsoft', Locked = true;
         NoKitCodeErr: Label 'The file has no kit code.';
-        NotAnonymizedMsg: Label 'The file is not anonymized. It can contain real names, addresses, e-mail addresses, phone numbers and bank data.';
+        NotAnonymizedMsg: Label 'The file is not anonymized. It can contain real names, addresses, e-mail addresses, phone numbers, bank data, identity numbers and user names.';
         KeptFieldsMsg: Label 'The file is anonymized, but %1 fields of the table %2 %3 keep their real values because of a keep rule: %4', Comment = '%1=number of fields, %2=table id, %3=table name, %4=field names';
         CannotCreateErr: Label 'The company cannot be created: %1', Comment = '%1=reason';
         KitHasCompanyErr: Label 'The kit %1 already has the company %2.', Comment = '%1=kit code, %2=company name';

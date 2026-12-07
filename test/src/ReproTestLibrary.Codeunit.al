@@ -7,6 +7,7 @@ codeunit 98610 "Repro Test Library"
 {
     var
         Collector: Codeunit "Repro Kit Collector";
+        NotATestKitErr: Label 'The kit %1 is not a kit of the tests. Test kits with a company start with TEST-.', Comment = '%1=kit code';
 
     procedure ClearData()
     var
@@ -26,6 +27,8 @@ codeunit 98610 "Repro Test Library"
         TestNamed: Record "Repro Test Named";
         TestUserSetup: Record "Repro Test User Setup";
         TestUserDoc: Record "Repro Test User Doc";
+        TestUserLink: Record "Repro Test User Link";
+        TestUserTeam: Record "Repro Test User Team";
         FieldRule: Record "Repro Kit Field Rule";
     begin
         TestPerson.DeleteAll(false);
@@ -33,6 +36,8 @@ codeunit 98610 "Repro Test Library"
         TestNamed.DeleteAll(false);
         TestUserSetup.DeleteAll(false);
         TestUserDoc.DeleteAll(false);
+        TestUserLink.DeleteAll(false);
+        TestUserTeam.DeleteAll(false);
         FieldRule.SetRange("Table ID", 98600, 98649);
         FieldRule.DeleteAll(false);
         TestHeader.DeleteAll(false);
@@ -44,10 +49,14 @@ codeunit 98610 "Repro Test Library"
         TestSetup.DeleteAll(false);
         TestDocHeader.DeleteAll(false);
         TestDocLine.DeleteAll(false);
-        ReproKit.SetFilter("Code", 'T*');
+        // Only kits of the tests: their root record is in a test table. A kit of somebody else stays, whatever its code is.
+        ReproKit.SetRange("Root Table ID", 98600, 98649);
+        if ReproKit.FindSet() then
+            repeat
+                ReproKitTable.SetRange("Kit Code", ReproKit.Code);
+                ReproKitTable.DeleteAll(false);
+            until ReproKit.Next() = 0;
         ReproKit.DeleteAll(false);
-        ReproKitTable.SetFilter("Kit Code", 'T*');
-        ReproKitTable.DeleteAll(false);
     end;
 
     // Removes exactly the company and the register entry of one test kit, never a company of somebody else.
@@ -57,6 +66,8 @@ codeunit 98610 "Repro Test Library"
         ReproKit: Record "Repro Kit";
         ReproKitTable: Record "Repro Kit Table";
     begin
+        if CopyStr(KitCode, 1, 5) <> 'TEST-' then
+            Error(NotATestKitErr, KitCode);
         if Company.Get(CopyStr('REPRO-' + KitCode, 1, MaxStrLen(Company.Name))) then
             Company.Delete(false);
         if ReproKit.Get(KitCode) then

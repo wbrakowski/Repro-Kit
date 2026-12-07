@@ -76,11 +76,7 @@ codeunit 98547 "Repro Kit Entry Packs"
             exit;
         RemoveUnreadablePacks(TempLine);
         NoteUsedKitRecords(TempKitRecord);
-        Remaining := Capacity;
-        if Remaining < 0 then
-            Remaining := 0;
-        if (MaxRecords > 0) and (MaxRecords < Remaining) then
-            Remaining := MaxRecords;
+        Remaining := GetRoom(Capacity);
         TempAnchor.Reset();
         if TempAnchor.FindSet() then
             repeat
@@ -89,6 +85,15 @@ codeunit 98547 "Repro Kit Entry Packs"
                     CollectAnchor(TempAnchor."Table ID", TempAnchor."Record System Id", TempResult, TempLine);
             until TempAnchor.Next() = 0;
         AddLastRecords(TempResult);
+    end;
+
+    local procedure GetRoom(Capacity: Integer): Integer
+    begin
+        if Capacity < 0 then
+            Capacity := 0;
+        if (MaxRecords > 0) and (MaxRecords < Capacity) then
+            exit(MaxRecords);
+        exit(Capacity);
     end;
 
     procedure GetStandardPackTables(var TempTable: Record "Repro Kit Pack Table" temporary)

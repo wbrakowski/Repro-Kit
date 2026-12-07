@@ -141,7 +141,7 @@ codeunit 98542 "Repro Kit Field Classifier"
     var
         HoldsUserName: Boolean;
     begin
-        HoldsUserName := IsUserField(Field.TableNo, Field."No.", 0);
+        HoldsUserName := IsUserField(Field.TableNo, Field."No.");
         if not IsCandidate(Field, ReferenceFields) then begin
             if not HoldsUserName then
                 exit;
@@ -219,38 +219,52 @@ codeunit 98542 "Repro Kit Field Classifier"
 
     // A field holds a user name when it points to the user table or to a field that holds a user name itself.
     // Without a relation the field name decides.
-    local procedure IsUserField(TableID: Integer; FieldNo: Integer; Depth: Integer) Result: Boolean
+    local procedure IsUserField(TableID: Integer; FieldNo: Integer): Boolean
     var
-        Field: Record Field;
+        InProgress: List of [Text];
+        Incomplete: Boolean;
+    begin
+        exit(IsUserField(TableID, FieldNo, InProgress, Incomplete));
+    end;
+
+    // The answer must not depend on the field the search starts with: a key and a field that points to it have to agree.
+    local procedure IsUserField(TableID: Integer; FieldNo: Integer; var InProgress: List of [Text]; var Incomplete: Boolean) Result: Boolean
+    var
         User: Record User;
         CacheKey: Text;
     begin
         if TableID = Database::User then
             exit(FieldNo = User.FieldNo("User Name"));
-        if Depth > 3 then
-            exit(false);
         CacheKey := StrSubstNo(CacheKeyTok, TableID, FieldNo);
         if UserFields.Get(CacheKey, Result) then
             exit;
-        // Stops relations that point to each other in a circle.
-        UserFields.Add(CacheKey, false);
-        if not GetTextField(TableID, FieldNo, Field) then
+        // Relations that point to each other in a circle: the field is already being checked further up.
+        if InProgress.Contains(CacheKey) then begin
+            Incomplete := true;
             exit(false);
-        Result := PointsToUserName(Field, Depth);
-        UserFields.Set(CacheKey, Result);
+        end;
+        InProgress.Add(CacheKey);
+        Result := PointsToUserName(TableID, FieldNo, InProgress, Incomplete);
+        InProgress.Remove(CacheKey);
+        // A "no" that was found after a circle was cut can be wrong for this field. It is only certain for the field the search started with.
+        if Result or (InProgress.Count() = 0) or not Incomplete then
+            UserFields.Add(CacheKey, Result);
     end;
 
-    local procedure PointsToUserName(Field: Record Field; Depth: Integer): Boolean
+    local procedure PointsToUserName(TableID: Integer; FieldNo: Integer; var InProgress: List of [Text]; var Incomplete: Boolean): Boolean
     var
+        Field: Record Field;
         TargetTables: List of [Integer];
         TargetFields: List of [Integer];
         Index: Integer;
     begin
+        if not GetTextField(TableID, FieldNo, Field) then
+            exit(false);
         GetRelationTargets(Field, TargetTables, TargetFields);
         if TargetTables.Count() = 0 then
             exit(ContainsAny(Normalize(Field.FieldName), UserWordsTok));
         for Index := 1 to TargetTables.Count() do
-            if IsUserField(TargetTables.Get(Index), TargetFields.Get(Index), Depth + 1) then
+            if IsUserField(TargetTables.Get(Index), TargetFields.Get(Index), InProgress, Incomplete) then
                 exit(true);
     end;
 
@@ -271,18 +285,27 @@ codeunit 98542 "Repro Kit Field Classifier"
             until TempRelation.Next() = 0;
     end;
 
-    // A relation without a field points to the primary key of the table.
     local procedure GetTextField(TableID: Integer; FieldNo: Integer; var Field: Record Field): Boolean
     begin
-        if FieldNo = 0 then begin
-            Field.SetRange(TableNo, TableID);
-            Field.SetRange(IsPartOfPrimaryKey, true);
-            if not Field.FindFirst() then
-                exit(false);
-        end else
-            if not Field.Get(TableID, FieldNo) then
-                exit(false);
+        if FieldNo = 0 then
+            FieldNo := GetFirstKeyField(TableID);
+        if not Field.Get(TableID, FieldNo) then
+            exit(false);
         exit(Field.Type in [Field.Type::Text, Field.Type::Code]);
+    end;
+
+    // A relation without a field points to the first field of the primary key. That need not be the key field with the lowest number.
+    local procedure GetFirstKeyField(TableID: Integer): Integer
+    var
+        TableMetadata: Record "Table Metadata";
+        RecRef: RecordRef;
+    begin
+        if not TableMetadata.Get(TableID) then
+            exit(0);
+        if TableMetadata.ObsoleteState = TableMetadata.ObsoleteState::Removed then
+            exit(0);
+        RecRef.Open(TableID);
+        exit(RecRef.KeyIndex(1).FieldIndex(1).Number());
     end;
 
     local procedure GetTableCaption(TableID: Integer): Text

@@ -78,6 +78,42 @@ codeunit 98621 "Repro Anonymizer Test"
     end;
 
     [Test]
+    procedure UserNamesAreFoundThroughChainsAndCircles()
+    var
+        TestUserLink: Record "Repro Test User Link";
+        TempLinkField: Record "Repro Kit Personal Field" temporary;
+    begin
+        // The fields are checked in the order of their numbers, so the search starts at the far end of the chain
+        // and inside the circle. The answer must be the same as for a search that starts next to the user setup.
+        Library.ClearData();
+
+        Classifier.GetFields(Database::"Repro Test User Link", TempLinkField);
+
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Link 4"), TempLinkField.Category::"User Name");
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Link 3"), TempLinkField.Category::"User Name");
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Link 2"), TempLinkField.Category::"User Name");
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Link 1"), TempLinkField.Category::"User Name");
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Loop B"), TempLinkField.Category::"User Name");
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Loop A"), TempLinkField.Category::"User Name");
+        Assert.IsTrue(TempLinkField.Get(Database::"Repro Test User Link", TestUserLink.FieldNo("Team Code")), 'The team code is no candidate.');
+        Assert.AreEqual(TempLinkField.Action::" ", TempLinkField.Action, 'A code that is no user name is replaced.');
+    end;
+
+    [Test]
+    procedure RelationWithoutFieldPointsToTheFirstKeyField()
+    var
+        TestUserLink: Record "Repro Test User Link";
+        TempLinkField: Record "Repro Kit Personal Field" temporary;
+    begin
+        // The key of the team starts with the user name, although the team code has the lower field number.
+        Library.ClearData();
+
+        Classifier.GetFields(Database::"Repro Test User Link", TempLinkField);
+
+        AssertCategory(TempLinkField, TestUserLink.FieldNo("Team Member"), TempLinkField.Category::"User Name");
+    end;
+
+    [Test]
     procedure StandardUserFieldsAndGLDescriptionAreReplaced()
     var
         CustLedgerEntry: Record "Cust. Ledger Entry";
@@ -229,6 +265,30 @@ codeunit 98621 "Repro Anonymizer Test"
         Assert.AreEqual(17, StrLen(Replaced), 'A short user name got a short replacement. Two of them could collide in a key.');
         Assert.AreEqual(Replaced, Anonymizer.Replace('ab', Category::"User Name", 65), 'The same user got two replacements.');
         Assert.AreNotEqual(Replaced, Anonymizer.Replace('AC', Category::"User Name", 50), 'Two users got the same replacement.');
+    end;
+
+    [Test]
+    procedure ShortUserFieldsStillTellUsersApart()
+    var
+        Anonymizer: Codeunit "Repro Kit Anonymizer";
+        Category: Enum "Repro Kit Field Category";
+        Replaced: Text;
+    begin
+        // The prefix would fill a field of five characters: every user would get the same replacement.
+        Anonymizer.StartRun();
+
+        Replaced := Anonymizer.Replace('ADA', Category::"User Name", 5);
+
+        Assert.AreEqual(5, StrLen(Replaced), 'The replacement does not fit into a field of 5 characters.');
+        Assert.AreNotEqual('ANON-', Replaced, 'The prefix used up the short field.');
+        Assert.AreNotEqual(Replaced, Anonymizer.Replace('BOB', Category::"User Name", 5), 'Two users got the same replacement in a field of 5 characters.');
+        Assert.AreEqual(Replaced, Anonymizer.Replace('ada', Category::"User Name", 5), 'The same user got two replacements.');
+
+        Replaced := Anonymizer.Replace('ADA', Category::"User Name", 10);
+
+        Assert.AreEqual(10, StrLen(Replaced), 'The replacement does not use the 10 characters of the field.');
+        Assert.IsFalse(Replaced.StartsWith('ANON-'), 'The prefix takes half of a field of 10 characters.');
+        Assert.AreEqual(17, StrLen(Anonymizer.Replace('ADA', Category::"User Name", 17)), 'A field of 17 characters has room for the marked replacement.');
     end;
 
     [Test]
@@ -630,12 +690,15 @@ codeunit 98621 "Repro Anonymizer Test"
     var
         ReproKit: Record "Repro Kit";
         ReproKitUpgrade: Codeunit "Repro Kit Upgrade";
+        TagCode: Code[250];
     begin
         Library.ClearData();
         CreateKitWithoutAnonymization('T-UPG');
+        TagCode := GetNewUpgradeTag();
 
-        ReproKitUpgrade.SwitchOnAnonymization(GetNewUpgradeTag(), Version.Create(0, 1, 0, 0));
+        ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 1, 0, 0));
 
+        RemoveUpgradeTag(TagCode);
         Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
         Assert.IsTrue(ReproKit."Anonymize on Export", 'A kit from before version 0.2 still exports real data.');
     end;
@@ -661,6 +724,7 @@ codeunit 98621 "Repro Anonymizer Test"
 
         ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 1, 0, 0));
 
+        RemoveUpgradeTag(TagCode);
         Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
         Assert.IsFalse(ReproKit."Anonymize on Export", 'The step ran although its upgrade tag is set.');
     end;
@@ -677,6 +741,17 @@ codeunit 98621 "Repro Anonymizer Test"
     local procedure GetNewUpgradeTag(): Code[250]
     begin
         exit(CopyStr('REPRO-TEST-' + Format(CreateGuid(), 0, 4), 1, 250));
+    end;
+
+    // The tag of a test must not stay in the database.
+    local procedure RemoveUpgradeTag(TagCode: Code[250])
+    var
+        UpgradeTagsRef: RecordRef;
+    begin
+        // The table "Upgrade Tags" of the system application is internal, so it is opened by its number. Field 1 is the tag.
+        UpgradeTagsRef.Open(9999);
+        UpgradeTagsRef.Field(1).SetRange(TagCode);
+        UpgradeTagsRef.DeleteAll(false);
     end;
 
     local procedure CreateUserKit(KitCode: Code[20]): Record "Repro Kit"

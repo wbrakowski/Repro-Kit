@@ -26,18 +26,23 @@ codeunit 98543 "Repro Kit Anonymizer"
     begin
         if (Original = '') or (Category = Category::Blob) then
             exit('');
+        exit(ReplaceByCategory(Original, Category, GetHash(Original), MaxLength));
+    end;
+
+    local procedure ReplaceByCategory(Original: Text; Category: Enum "Repro Kit Field Category"; Hash: Text; MaxLength: Integer): Text
+    begin
         case Category of
             Category::"E-Mail":
                 if Original.Contains('@') then
-                    exit(GetEMail(Original, GetHash(Original), MaxLength));
+                    exit(GetEMail(Original, Hash, MaxLength));
             Category::Bank:
-                exit(GetShaped(Original, GetHash(Original), false));
+                exit(GetShaped(Original, Hash, false));
             Category::Phone, Category::"Identity Number":
-                exit(GetShaped(Original, GetHash(Original), true));
+                exit(GetShaped(Original, Hash, true));
             Category::"User Name":
-                exit(GetUserName(GetHash(Original), MaxLength));
+                exit(GetUserName(Hash, MaxLength));
         end;
-        exit(GetText(GetHash(Original), StrLen(Original)));
+        exit(GetText(Hash, StrLen(Original)));
     end;
 
     local procedure GetHash(Original: Text) Hash: Text
@@ -74,14 +79,12 @@ codeunit 98543 "Repro Kit Anonymizer"
     end;
 
     // A user name can be part of a key, so the replacement must not depend on the length of the name: short names would collide.
+    // A short field has no room for the prefix: it would use up the characters that tell two users apart.
     local procedure GetUserName(Hash: Text; MaxLength: Integer): Text
-    var
-        Length: Integer;
     begin
-        Length := StrLen(PrefixTok) + 12;
-        if MaxLength < Length then
-            Length := MaxLength;
-        exit(CopyStr(PrefixTok + Hash, 1, Length));
+        if MaxLength < StrLen(PrefixTok) + 12 then
+            exit(CopyStr(Hash, 1, MaxLength));
+        exit(PrefixTok + CopyStr(Hash, 1, 12));
     end;
 
     // Digits become digits and letters become letters, so the shape of a phone, account or identity number stays.
