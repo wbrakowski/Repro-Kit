@@ -7,6 +7,7 @@ Kit files are anonymized by default, and a kit can bring the inventory and the o
 - Two page tests for the kit card and the page **Repro Kit Personal Fields**, 69 tests.
 - Kit card: the switches for the entry packs and the anonymization are in **General**, the table list follows directly and **Company** comes last. The web client only opens the first groups of a card, so with groups of their own the switches and the table list were collapsed. A kit of this environment shows **Anonymize on Export**, an imported kit shows **Anonymized** instead.
 - New screenshots in the README for the kit card, the entry pack lines, the personal fields and the imported company.
+- Anonymization: a field with "representative" in its name counts as a name, like "name" and "contact". Found in the company information, where the VAT representative kept the name of a person.
 
 ### Step 3: entry packs
 

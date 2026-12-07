@@ -57,7 +57,7 @@ A candidate is replaced when one of these holds:
    | Bank | iban, bank account no, bank branch no, giro | Digits |
    | Identity number | vat registration no, social security no, tax id | Digits |
    | Address | address (unless already e-mail) | Text |
-   | Name | name, contact | Text, but only in a **person table** or with a **party word** |
+| Name | name, contact, representative | Text, but only in a **person table** or with a **party word** |
 
    A person table is a table that has at least one candidate of the categories e-mail, phone, bank or address (customer, vendor, contact, employee, salesperson, location, company information, document headers, and the same kind of table in any other app). Party words are customer, vendor, contact, employee, person, bill-to, sell-to, ship-to, pay-to, buy-from. So `Name` of a customer and `Customer Name` of a ledger entry are replaced, `Name` of a G/L account or a dimension value is not.
 2. **Data classification.** The field is classified as Personal or Sensitive in `Data Sensitivity` for the current company (if verified, see above). Replacement Text.

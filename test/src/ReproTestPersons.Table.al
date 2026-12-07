@@ -37,6 +37,9 @@ table 98622 "Repro Test Person"
         field(10; "Search Name"; Code[100])
         {
         }
+        field(11; "VAT Representative"; Text[50])
+        {
+        }
     }
 
     keys
