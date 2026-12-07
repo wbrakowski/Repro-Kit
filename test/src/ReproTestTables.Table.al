@@ -144,6 +144,43 @@ table 98604 "Repro Test Entry"
         {
             TableRelation = "Repro Test Header";
         }
+        field(3; "Item No."; Code[20])
+        {
+            TableRelation = "Repro Test Item";
+        }
+        field(4; Open; Boolean)
+        {
+        }
+        field(5; Quantity; Decimal)
+        {
+        }
+    }
+
+    keys
+    {
+        key(PK; "Entry No.")
+        {
+            Clustered = true;
+        }
+    }
+}
+
+table 98625 "Repro Test Entry Detail"
+{
+    DataClassification = SystemMetadata;
+
+    fields
+    {
+        field(1; "Entry No."; Integer)
+        {
+        }
+        field(2; "Test Entry No."; Integer)
+        {
+            TableRelation = "Repro Test Entry";
+        }
+        field(3; Amount; Decimal)
+        {
+        }
     }
 
     keys

@@ -153,6 +153,16 @@ table 98500 "Repro Kit"
             ToolTip = 'Specifies that the kit file this kit was imported from was written with replaced personal data.';
             Editable = false;
         }
+        field(22; "Include Inventory"; Boolean)
+        {
+            Caption = 'Include Inventory';
+            ToolTip = 'Specifies that the kit takes the item ledger, value, item application and warehouse entries of the items it uses, so that these items have their inventory and their cost in the new company. Other items get no entries.';
+        }
+        field(23; "Include Open Entries"; Boolean)
+        {
+            Caption = 'Include Open Entries';
+            ToolTip = 'Specifies that the kit takes the open ledger entries of the customers and vendors it uses together with their detailed entries, so that these customers and vendors have their balance in the new company. Closed entries and G/L entries are not taken.';
+        }
     }
 
     keys

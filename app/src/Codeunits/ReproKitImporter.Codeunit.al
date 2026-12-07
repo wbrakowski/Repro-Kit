@@ -117,8 +117,21 @@ codeunit 98523 "Repro Kit Importer"
         ReproKit."Source Environment" := CopyStr(Json.GetText(Manifest, 'applicationVersion'), 1, MaxStrLen(ReproKit."Source Environment"));
         ReproKit.Origin := ReproKit.Origin::Imported;
         ReproKit.Anonymized := Json.GetBoolean(Manifest, 'anonymized');
+        SetEntryPacks(ReproKit);
         ReproKit.Status := ReproKit.Status::Collected;
         ReproKit.Modify(false);
+    end;
+
+    local procedure SetEntryPacks(var ReproKit: Record "Repro Kit")
+    var
+        PacksToken: JsonToken;
+    begin
+        if not Manifest.Get('entryPacks', PacksToken) then
+            exit;
+        if not PacksToken.IsObject() then
+            exit;
+        ReproKit."Include Inventory" := Json.GetBoolean(PacksToken.AsObject(), 'inventory');
+        ReproKit."Include Open Entries" := Json.GetBoolean(PacksToken.AsObject(), 'openEntries');
     end;
 
     local procedure ImportTables(var ReproKit: Record "Repro Kit")

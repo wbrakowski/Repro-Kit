@@ -10,6 +10,7 @@ codeunit 98506 "Repro Kit Collector"
         TempTableLine: Record "Repro Kit Table" temporary;
         TempKitRecord: Record "Repro Kit Record" temporary;
         Reader: Codeunit "Repro Kit Relation Reader";
+        EntryPacks: Codeunit "Repro Kit Entry Packs";
         LogMgt: Codeunit "Repro Kit Log Mgt.";
         Window: Dialog;
         DefaultDimensionTables: List of [Integer];
@@ -191,6 +192,7 @@ codeunit 98506 "Repro Kit Collector"
         Log(0, 'Following relations');
         FollowRelations();
         Log(0, 'Relations followed');
+        AddEntryPacks();
 
         ReproKitTable.SetRange("Kit Code", KitCode);
         ReproKitTable.DeleteAll(false);
@@ -235,6 +237,7 @@ codeunit 98506 "Repro Kit Collector"
         TempTableLine.DeleteAll();
         TempKitRecord.Reset();
         TempKitRecord.DeleteAll();
+        EntryPacks.Initialize(ReproKit."Include Inventory", ReproKit."Include Open Entries");
     end;
 
     local procedure CheckRoot(ReproKit: Record "Repro Kit")
@@ -564,8 +567,10 @@ codeunit 98506 "Repro Kit Collector"
             UpdateProgress();
             if not Reader.FindRelatedRecord(SourceRef, FieldNo, TargetRef) then
                 continue;
-            if IsTakenCompletely(TargetRef.Number()) then
+            if IsTakenCompletely(TargetRef.Number()) then begin
+                EntryPacks.NoteUsedRecord(TargetRef);
                 continue;
+            end;
             AddRecord(TargetRef, "Repro Kit Reason"::Reference, false);
         end;
     end;
@@ -584,27 +589,105 @@ codeunit 98506 "Repro Kit Collector"
     local procedure FollowChildRelation(ParentRef: RecordRef; ChildTableID: Integer; ChildFieldNo: Integer; ParentFieldNo: Integer)
     var
         ChildRef: RecordRef;
-        Found: Boolean;
-        Indexed: Boolean;
     begin
         // AL does not short-circuit: the key lookup would open a skipped table.
-        if IsTakenCompletely(ChildTableID) then
+        if IsTakenCompletely(ChildTableID) then begin
+            NoteRecordsUsedByDetails(ParentRef, ChildTableID, ChildFieldNo, ParentFieldNo);
             exit;
+        end;
+        if FindChildren(ParentRef, ChildRef, ChildTableID, ChildFieldNo, ParentFieldNo) then
+            TakeChildren(ParentRef.Number(), ChildRef, ChildFieldNo);
+    end;
+
+    local procedure FindChildren(ParentRef: RecordRef; var ChildRef: RecordRef; ChildTableID: Integer; ChildFieldNo: Integer; ParentFieldNo: Integer): Boolean
+    var
+        Indexed: Boolean;
+    begin
         if not Reader.IsPrimaryKeyField(ChildTableID, ChildFieldNo) then
-            exit;
+            exit(false);
         if Reader.IsBlank(ParentRef.Field(ParentFieldNo)) then
-            exit;
+            exit(false);
         Log(ChildTableID, 'child open');
         ChildRef.Open(ChildTableID);
         if not TryFilterChildren(ParentRef, ChildRef, ChildFieldNo, ParentFieldNo, Indexed) then
-            exit;
+            exit(false);
         if not Indexed then begin
             Log(ChildTableID, 'child skipped, no key');
+            exit(false);
+        end;
+        exit(ChildRef.FindSet());
+    end;
+
+    // The lines of a document can sit in a small table. They are in the kit anyway, but the items they use
+    // have to be known, because an entry pack only takes the entries of records the kit uses.
+    local procedure NoteRecordsUsedByDetails(ParentRef: RecordRef; ChildTableID: Integer; ChildFieldNo: Integer; ParentFieldNo: Integer)
+    var
+        ChildRef: RecordRef;
+        RelatedTableID: Integer;
+        RelatedFieldNo: Integer;
+        Examined: Integer;
+    begin
+        if not EntryPacks.IsActive() then
+            exit;
+        if not IsSmallTable(ChildTableID) then
+            exit;
+        if not FindChildren(ParentRef, ChildRef, ChildTableID, ChildFieldNo, ParentFieldNo) then
+            exit;
+        repeat
+            Examined += 1;
+            if Examined > RelationStepLimit then
+                exit;
+            if Reader.GetActiveRelation(ChildRef, ChildFieldNo, RelatedTableID, RelatedFieldNo) then
+                if RelatedTableID = ParentRef.Number() then
+                    NoteReferencedRecords(ChildRef);
+        until ChildRef.Next() = 0;
+    end;
+
+    local procedure NoteReferencedRecords(SourceRef: RecordRef)
+    var
+        TargetRef: RecordRef;
+        FieldNos: List of [Integer];
+        FieldNo: Integer;
+    begin
+        Reader.GetReferenceFields(SourceRef.Number(), FieldNos);
+        foreach FieldNo in FieldNos do
+            if Reader.FindRelatedRecord(SourceRef, FieldNo, TargetRef) then
+                EntryPacks.NoteUsedRecord(TargetRef);
+    end;
+
+    local procedure AddEntryPacks()
+    var
+        TempPackRecord: Record "Repro Kit Record" temporary;
+        TempPackLine: Record "Repro Kit Table" temporary;
+    begin
+        if not EntryPacks.IsActive() then
+            exit;
+        Log(0, 'Adding entry packs');
+        EntryPacks.Collect(TempKitRecord, KitLimit - RecordCount, TempPackRecord, TempPackLine);
+        if TempPackRecord.FindSet() then
+            repeat
+                AddRecordById(TempPackRecord."Table ID", TempPackRecord."Record System Id", "Repro Kit Reason"::"Entry Pack", true);
+            until TempPackRecord.Next() = 0;
+        if TempPackLine.FindSet() then
+            repeat
+                ApplyPackLine(TempPackLine);
+            until TempPackLine.Next() = 0;
+        Log(0, 'Entry packs added');
+    end;
+
+    local procedure ApplyPackLine(TempPackLine: Record "Repro Kit Table" temporary)
+    begin
+        if TempPackLine.Reason = TempPackLine.Reason::Skipped then begin
+            if not TempTableLine.Get(KitCode, TempPackLine."Table ID") then
+                AddSkippedLine(TempPackLine."Table ID", NoReadPermissionTxt);
             exit;
         end;
-        Found := ChildRef.FindSet();
-        if Found then
-            TakeChildren(ParentRef.Number(), ChildRef, ChildFieldNo);
+        GetLine(TempPackLine."Table ID", "Repro Kit Reason"::"Entry Pack");
+        if TempPackLine.Truncated then
+            TempTableLine.Truncated := true;
+        if TempTableLine."Skip Reason" = '' then
+            TempTableLine."Skip Reason" := TempPackLine."Skip Reason";
+        TempTableLine.Modify();
     end;
 
     local procedure TakeChildren(ParentTableID: Integer; var ChildRef: RecordRef; ChildFieldNo: Integer)
@@ -723,20 +806,22 @@ codeunit 98506 "Repro Kit Collector"
     end;
 
     local procedure AddRecord(RecRef: RecordRef; Reason: Enum "Repro Kit Reason"; Processed: Boolean): Boolean
-    var
-        SystemId: Guid;
     begin
-        SystemId := RecRef.Field(RecRef.SystemIdNo()).Value();
-        if TempKitRecord.Get(RecRef.Number(), SystemId) then
+        exit(AddRecordById(RecRef.Number(), RecRef.Field(RecRef.SystemIdNo()).Value(), Reason, Processed));
+    end;
+
+    local procedure AddRecordById(TableID: Integer; SystemId: Guid; Reason: Enum "Repro Kit Reason"; Processed: Boolean): Boolean
+    begin
+        if TempKitRecord.Get(TableID, SystemId) then
             exit(false);
         TempKitRecord.Init();
-        TempKitRecord."Table ID" := RecRef.Number();
+        TempKitRecord."Table ID" := TableID;
         TempKitRecord."Record System Id" := SystemId;
         TempKitRecord.Reason := Reason;
         TempKitRecord.Processed := Processed;
         TempKitRecord.Insert();
         RecordCount += 1;
-        GetLine(RecRef.Number(), Reason);
+        GetLine(TableID, Reason);
         TempTableLine."No. of Records" += 1;
         TempTableLine.Modify();
         exit(true);
@@ -784,6 +869,13 @@ codeunit 98506 "Repro Kit Collector"
         if not TempTableLine.Get(KitCode, TableID) then
             exit(false);
         exit(TempTableLine.Reason in ["Repro Kit Reason"::"Small Table", "Repro Kit Reason"::"Dimension Set", "Repro Kit Reason"::Skipped]);
+    end;
+
+    local procedure IsSmallTable(TableID: Integer): Boolean
+    begin
+        if not TempTableLine.Get(KitCode, TableID) then
+            exit(false);
+        exit(TempTableLine.Reason = "Repro Kit Reason"::"Small Table");
     end;
 
     local procedure IsInKit(RecRef: RecordRef): Boolean

@@ -16,6 +16,7 @@ codeunit 98610 "Repro Test Library"
         TestLine: Record "Repro Test Line";
         TestLink: Record "Repro Test Link";
         TestEntry: Record "Repro Test Entry";
+        TestEntryDetail: Record "Repro Test Entry Detail";
         TestSetup: Record "Repro Test Setup";
         TestDocHeader: Record "Repro Test Doc Header";
         TestDocLine: Record "Repro Test Doc Line";
@@ -34,6 +35,7 @@ codeunit 98610 "Repro Test Library"
         TestLine.DeleteAll(false);
         TestLink.DeleteAll(false);
         TestEntry.DeleteAll(false);
+        TestEntryDetail.DeleteAll(false);
         TestSetup.DeleteAll(false);
         TestDocHeader.DeleteAll(false);
         TestDocLine.DeleteAll(false);
@@ -66,6 +68,25 @@ codeunit 98610 "Repro Test Library"
         TestLine.Type := LineType;
         TestLine."No." := No;
         TestLine.Insert(false);
+    end;
+
+    procedure CreateEntry(EntryNo: Integer; ItemNo: Code[20]; IsOpen: Boolean) TestEntry: Record "Repro Test Entry"
+    begin
+        TestEntry.Init();
+        TestEntry."Entry No." := EntryNo;
+        TestEntry."Item No." := ItemNo;
+        TestEntry.Open := IsOpen;
+        TestEntry.Quantity := EntryNo;
+        TestEntry.Insert(false);
+    end;
+
+    procedure CreateEntryDetail(EntryNo: Integer; TestEntryNo: Integer) TestEntryDetail: Record "Repro Test Entry Detail"
+    begin
+        TestEntryDetail.Init();
+        TestEntryDetail."Entry No." := EntryNo;
+        TestEntryDetail."Test Entry No." := TestEntryNo;
+        TestEntryDetail.Amount := EntryNo;
+        TestEntryDetail.Insert(false);
     end;
 
     procedure CreateKit(KitCode: Code[20]; RootRecord: Variant; SmallTableLimit: Integer) ReproKit: Record "Repro Kit"

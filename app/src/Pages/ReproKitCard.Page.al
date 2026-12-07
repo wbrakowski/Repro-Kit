@@ -59,6 +59,19 @@ page 98512 "Repro Kit Card"
                 {
                 }
             }
+            group(Entries)
+            {
+                Caption = 'Entries';
+
+                field("Include Inventory"; Rec."Include Inventory")
+                {
+                    Editable = IsLocalKit;
+                }
+                field("Include Open Entries"; Rec."Include Open Entries")
+                {
+                    Editable = IsLocalKit;
+                }
+            }
             group(KitFile)
             {
                 Caption = 'Kit File';
