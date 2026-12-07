@@ -37,4 +37,12 @@ enum 98537 "Repro Kit Field Category"
     {
         Caption = 'Rule';
     }
+    value(8; "User Name")
+    {
+        Caption = 'User Name';
+    }
+    value(9; Blob)
+    {
+        Caption = 'BLOB';
+    }
 }

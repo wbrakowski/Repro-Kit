@@ -328,17 +328,11 @@ codeunit 98616 "Repro Importer Test"
     end;
 
     local procedure Cleanup()
-    var
-        Company: Record Company;
-        ReproKit: Record "Repro Kit";
-        ReproKitTable: Record "Repro Kit Table";
     begin
-        Company.SetFilter(Name, 'REPRO-TEST*');
-        Company.DeleteAll(false);
-        ReproKit.SetFilter("Code", 'TEST*');
-        ReproKit.DeleteAll(false);
-        ReproKitTable.SetFilter("Kit Code", 'TEST*');
-        ReproKitTable.DeleteAll(false);
+        Library.RemoveTestKit('TEST-IMP');
+        Library.RemoveTestKit('TEST-SKIP');
+        Library.RemoveTestKit('TEST-HAS');
+        Library.RemoveTestKit('TEST-IMPK');
         Library.ClearData();
         Commit();
     end;

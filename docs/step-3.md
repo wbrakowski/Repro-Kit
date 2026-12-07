@@ -15,7 +15,7 @@ Proposed answers to the open questions. The parts below are written on this basi
 | 3 | Default or option? | Field "Anonymize on Export" on the kit, switched on for new kits. Switching it off needs a confirmation in the page. | The safe way is the default, the exact way stays possible. |
 | 4 | What if the error depends on the real values? | Equality, emptiness and length survive. Single fields can be kept by rule. The file and the importing side show what was replaced. See "When the Error Depends on Real Values". | The user can narrow it down without giving up anonymization for the whole kit. |
 | 5 | Post code, city, county, country | Stay. Only the street lines are replaced. | They carry a table relation, tax and shipping logic depends on them, and without name and street they do not identify a person. |
-| 6 | User ids | Stay in this step, named as a limit. They are handled together with the user mapping in step 4. | They sit in primary keys and relation fields. Replacing them only pays off once the reporting user is mapped to the test user. |
+| 6 | User ids | Stay in this step, named as a limit. They are handled together with the user mapping in step 4. **Changed in version 0.2.1.0:** user names are replaced, also in keys and in the fields that point to them, the same way everywhere. Only the mapping to the test user stays in step 4. | They sit in primary keys and relation fields. Replacing them only pays off once the reporting user is mapped to the test user. The review of 0.2.0.0 judged a real user name in every ledger entry as too much for a file that says anonymized. |
 | 7 | Which packs first? | "Inventory" (items) and "Open Entries" (customers and vendors). Both off by default. | These two cover availability, costing, balance and application errors. |
 | 8 | How does a part of a ledger stay consistent? | Inventory: complete history of an item or nothing. Open entries: open entries with all their detailed entries. | See "Consistency". |
 | 9 | Version | 0.2.0.0, format version of the file stays 1 (only new optional properties). | A file from 0.2.0.0 can still be imported with 0.1.0.0. |
@@ -40,7 +40,7 @@ Result (Business Central 29.1 sandbox container, German version, throwaway app w
 
 - Applies when the file is written. The source data is never changed (collecting stays read-only) and real values of replaced fields never reach the file.
 - Create Company in the same environment is not affected. A repro company created from an anonymized file contains the replaced values.
-- The manifest of an anonymized file has no `createdBy`. The source company name stays, it is needed to tell kits apart.
+- The manifest of an anonymized file has no `createdBy`. The source company name stays, it is needed to tell kits apart. Since version 0.2.1.0 the description and the root filter are left out as well, and the source company name is replaced like a name in the tables.
 
 ### Which Fields
 
@@ -61,7 +61,7 @@ A candidate is replaced when one of these holds:
 
    A person table is a table that has at least one candidate of the categories e-mail, phone, bank or address (customer, vendor, contact, employee, salesperson, location, company information, document headers, and the same kind of table in any other app). Party words are customer, vendor, contact, employee, person, bill-to, sell-to, ship-to, pay-to, buy-from. So `Name` of a customer and `Customer Name` of a ledger entry are replaced, `Name` of a G/L account or a dimension value is not.
 2. **Data classification.** The field is classified as Personal or Sensitive in `Data Sensitivity` for the current company (if verified, see above). Replacement Text.
-3. **Rule.** A rule with the action Replace exists for the field. Built-in rules for standard tables: `Description` of `Cust. Ledger Entry` and `Vendor Ledger Entry` (payment lines usually carry the name).
+3. **Rule.** A rule with the action Replace exists for the field. Built-in rules for standard tables: `Description` of `Cust. Ledger Entry` and `Vendor Ledger Entry` (payment lines usually carry the name), since version 0.2.1.0 also `Description` of `G/L Entry`.
 
 A rule with the action Keep wins over everything.
 
@@ -70,7 +70,8 @@ A rule with the action Keep wins over everything.
 - One secret random value per export, kept in memory only. Replacement = derived from SHA-256 of secret plus upper-case original (`Cryptography Management` of the system application, no new dependency). Same original, same replacement, in every table of the file. Two exports of the same data give different replacements and cannot be joined.
 - **Text**: `ANON-` followed by hash characters, cut or repeated to exactly the length of the original (hash characters only when the original is shorter than 9 characters).
 - **E-mail**: hash characters plus `@example.com`, cut to the field length.
-- **Digits**: every digit is replaced by another digit, all other characters and the length stay (`+49 30 1234-56` keeps its shape, an IBAN keeps its country letters).
+- **Digits**: every digit is replaced by another digit, all other characters and the length stay (`+49 30 1234-56` keeps its shape, an IBAN keeps its country letters). Since version 0.2.1.0 the letters of phone and identity numbers are replaced by other letters, bank data keeps its letters.
+- **User names** (since version 0.2.1.0): `ANON-` and 12 characters of the hash, whatever the length of the name is. Fields with less than 17 characters get the hash without the prefix. BLOB fields are left empty.
 - Empty stays empty.
 
 ### When the Error Depends on Real Values
@@ -85,6 +86,8 @@ A rule with the action Keep wins over everything.
 ### Not Replaced (must be shown in the README)
 
 Primary key values and relation fields (numbers, codes, user ids), post code and city, free text (descriptions, comments), BLOB contents, dates such as a birth date, amounts. Anonymization lowers the risk, it does not make a kit free of personal data by guarantee.
+
+Changed in version 0.2.1.0: user names are replaced, also in primary keys and relation fields, and BLOB fields are left empty unless a rule keeps them. The README section "Personal data" has the current list.
 
 ### Objects (app)
 
@@ -158,7 +161,7 @@ The test app registers its own pack definitions (internal procedure, `internalsV
 
 ## File Format
 
-Format version stays `1`. New optional manifest properties: `anonymized`, `anonymizedFields` per table, `entryPacks`. Version 0.1.0.0 ignores them. A file without `anonymized` counts as not anonymized.
+Format version stays `1`. New optional manifest properties: `anonymized`, `anonymizedFields` per table, `entryPacks`, since version 0.2.1.0 also `keptFields` per table (fields a keep rule left with their real values). Version 0.1.0.0 ignores them. A file without `anonymized` counts as not anonymized.
 
 ## Manual Check at the End
 
@@ -182,7 +185,7 @@ Anonymization
 - Names that contain a technical word (file name, folder, workspace, package, layout, template) are never replaced.
 - A value in an e-mail field that has no `@` is replaced like a text.
 - The page has no action to add a field. "Show All Fields" lists every field that could be replaced, and Replace works on any of them. Replace on a field that is replaced anyway and Keep on a field that stays anyway store no rule.
-- An upgrade codeunit switches "Anonymize on Export" on for kits that exist before version 0.2.0.0. Without it they would export real data.
+- An upgrade codeunit switches "Anonymize on Export" on for kits that exist before version 0.2.0.0. Without it they would export real data. Since version 0.2.1.0 an upgrade tag guards the step, and an install codeunit sets the tag on a new installation.
 - Checked with a kit for one sales order of the demo company (444 tables, 18,747 records): 75 real names, addresses, e-mail addresses and phone numbers of customers, vendors, contacts, employees, salespeople and the company were searched in the file. What was still found: company names in free text (descriptions of posted lines and expenses, transaction texts of bank statements), in a field without a name word (the organization of a participant) and in the name field of tables that have no address, e-mail, phone, bank or identity field (manufacturers, accounts), and one name that is also a city. No name of a person, no address, no e-mail address and no phone number was left.
 
 Entry packs
@@ -197,4 +200,4 @@ Entry packs
 
 ## Not in This Step
 
-Replacing user ids, anonymizing a company in the same environment, anonymizing free text and BLOB contents, G/L and bank entries, reservation and item tracking packs, further packs or rules from a file, findings, neutralizing. Do not add them early.
+Replacing user ids, anonymizing a company in the same environment, anonymizing free text and BLOB contents, G/L and bank entries, reservation and item tracking packs, further packs or rules from a file, findings, neutralizing. Do not add them early. (Replacing user ids and leaving BLOB fields empty came with version 0.2.1.0 after the review.)

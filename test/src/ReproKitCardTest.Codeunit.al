@@ -42,6 +42,28 @@ codeunit 98613 "Repro Kit Card Test"
     end;
 
     [Test]
+    procedure ListDoesNotShowAnonymizeOnExportForAnImportedKit()
+    var
+        LocalKit: Record "Repro Kit";
+        ImportedKit: Record "Repro Kit";
+        ReproKits: TestPage "Repro Kits";
+    begin
+        // An imported kit cannot be exported, so a Yes in this column would promise something that never happens.
+        Library.ClearData();
+        LocalKit := Library.CreateKit('T1', Library.CreateHeader('H1'), 0);
+        ImportedKit := Library.CreateKit('T2', Library.CreateHeader('H2'), 0);
+        ImportedKit.Origin := ImportedKit.Origin::Imported;
+        ImportedKit.Modify(false);
+
+        ReproKits.OpenView();
+        ReproKits.GoToRecord(LocalKit);
+        Assert.IsTrue(ReproKits."Anonymize on Export".AsBoolean(), 'A kit of this environment does not show the anonymization.');
+        ReproKits.GoToRecord(ImportedKit);
+        Assert.IsFalse(ReproKits."Anonymize on Export".AsBoolean(), 'An imported kit shows Anonymize on Export.');
+        ReproKits.Close();
+    end;
+
+    [Test]
     [HandlerFunctions('ListShowsOnlySecondHeader')]
     procedure ChooseRecordStartsFromTheRootFilter()
     var

@@ -4,6 +4,8 @@ using System.Security.Encryption;
 
 codeunit 98543 "Repro Kit Anonymizer"
 {
+    Access = Internal;
+
     var
         CryptographyManagement: Codeunit "Cryptography Management";
         Hashes: Dictionary of [Text, Text];
@@ -11,6 +13,7 @@ codeunit 98543 "Repro Kit Anonymizer"
         PrefixTok: Label 'ANON-', Locked = true;
         DomainTok: Label '@example.com', Locked = true;
         HexDigitsTok: Label '0123456789ABCDEF', Locked = true;
+        LettersTok: Label 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', Locked = true;
 
     // A new secret per file, so the replacements of two files cannot be joined.
     procedure StartRun()
@@ -21,16 +24,25 @@ codeunit 98543 "Repro Kit Anonymizer"
 
     procedure Replace(Original: Text; Category: Enum "Repro Kit Field Category"; MaxLength: Integer): Text
     begin
-        if Original = '' then
+        if (Original = '') or (Category = Category::Blob) then
             exit('');
+        exit(ReplaceByCategory(Original, Category, GetHash(Original), MaxLength));
+    end;
+
+    local procedure ReplaceByCategory(Original: Text; Category: Enum "Repro Kit Field Category"; Hash: Text; MaxLength: Integer): Text
+    begin
         case Category of
             Category::"E-Mail":
                 if Original.Contains('@') then
-                    exit(GetEMail(GetHash(Original), MaxLength));
-            Category::Phone, Category::Bank, Category::"Identity Number":
-                exit(GetDigits(Original, GetHash(Original)));
+                    exit(GetEMail(Original, Hash, MaxLength));
+            Category::Bank:
+                exit(GetShaped(Original, Hash, false));
+            Category::Phone, Category::"Identity Number":
+                exit(GetShaped(Original, Hash, true));
+            Category::"User Name":
+                exit(GetUserName(Hash, MaxLength));
         end;
-        exit(GetText(GetHash(Original), StrLen(Original)));
+        exit(GetText(Hash, StrLen(Original)));
     end;
 
     local procedure GetHash(Original: Text) Hash: Text
@@ -57,31 +69,64 @@ codeunit 98543 "Repro Kit Anonymizer"
         exit(CopyStr(Result, 1, Length));
     end;
 
-    local procedure GetEMail(Hash: Text; MaxLength: Integer): Text
-    var
-        LocalPartLength: Integer;
+    // The same address gets the same replacement in a long and in a short field. A Code field stays upper case.
+    local procedure GetEMail(Original: Text; Hash: Text; MaxLength: Integer) Result: Text
     begin
-        LocalPartLength := MaxLength - StrLen(DomainTok);
-        if LocalPartLength > 16 then
-            LocalPartLength := 16;
-        if LocalPartLength < 4 then
-            exit(LowerCase(CopyStr(Hash, 1, MaxLength)));
-        exit(LowerCase(CopyStr(Hash, 1, LocalPartLength)) + DomainTok);
+        Result := LowerCase(CopyStr(Hash, 1, 8)) + DomainTok;
+        if Original = UpperCase(Original) then
+            Result := UpperCase(Result);
+        exit(CopyStr(Result, 1, MaxLength));
     end;
 
-    // Only the digits change, so the shape of a phone or account number stays.
-    local procedure GetDigits(Original: Text; Hash: Text) Result: Text
+    // A user name can be part of a key, so the replacement must not depend on the length of the name: short names would collide.
+    // A short field has no room for the prefix: it would use up the characters that tell two users apart.
+    local procedure GetUserName(Hash: Text; MaxLength: Integer): Text
+    begin
+        if MaxLength < StrLen(PrefixTok) + 12 then
+            exit(CopyStr(Hash, 1, MaxLength));
+        exit(PrefixTok + CopyStr(Hash, 1, 12));
+    end;
+
+    // Digits become digits and letters become letters, so the shape of a phone, account or identity number stays.
+    local procedure GetShaped(Original: Text; Hash: Text; WithLetters: Boolean) Result: Text
     var
         Index: Integer;
-        DigitIndex: Integer;
-        HexValue: Integer;
+        Position: Integer;
     begin
         for Index := 1 to StrLen(Original) do
-            if Original[Index] in ['0' .. '9'] then begin
-                HexValue := StrPos(HexDigitsTok, CopyStr(Hash, (DigitIndex mod StrLen(Hash)) + 1, 1)) - 1;
-                Result += Format(HexValue mod 10);
-                DigitIndex += 1;
-            end else
-                Result += CopyStr(Original, Index, 1);
+            case true of
+                Original[Index] in ['0' .. '9']:
+                    Result += Format(GetNextValue(Hash, Position) mod 10);
+                WithLetters and IsLetter(Original[Index]):
+                    Result += GetLetter(GetNextValue(Hash, Position), Original[Index] in ['a' .. 'z']);
+                else
+                    Result += CopyStr(Original, Index, 1);
+            end;
+        if Result = Original then
+            exit(GetText(Hash, StrLen(Original)));
+    end;
+
+    local procedure IsLetter(Character: Char): Boolean
+    begin
+        exit((Character in ['A' .. 'Z', 'a' .. 'z']) or (Character > 127));
+    end;
+
+    local procedure GetLetter(Value: Integer; IsLowerCase: Boolean) Letter: Text
+    begin
+        Letter := CopyStr(LettersTok, (Value mod StrLen(LettersTok)) + 1, 1);
+        if IsLowerCase then
+            Letter := LowerCase(Letter);
+    end;
+
+    // Two hex digits of the hash, read in a circle.
+    local procedure GetNextValue(Hash: Text; var Position: Integer) Value: Integer
+    begin
+        Value := 16 * GetHexValue(Hash, Position) + GetHexValue(Hash, Position + 1);
+        Position += 2;
+    end;
+
+    local procedure GetHexValue(Hash: Text; Position: Integer): Integer
+    begin
+        exit(StrPos(HexDigitsTok, CopyStr(Hash, (Position mod StrLen(Hash)) + 1, 1)) - 1);
     end;
 }

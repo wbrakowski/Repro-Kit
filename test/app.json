@@ -2,7 +2,7 @@
   "id": "a4c8e1d7-2b93-4f06-b5a8-6e3d9f2c1b70",
   "name": "Repro Kit Tests",
   "publisher": "Waldemar Brakowski",
-  "version": "0.2.0.0",
+  "version": "0.2.1.0",
   "brief": "",
   "description": "",
   "privacyStatement": "",
@@ -15,7 +15,7 @@
       "id": "3b7d2f4e-9a61-4c58-8e2d-5f1a7c0b9d34",
       "name": "Repro Kit",
       "publisher": "Waldemar Brakowski",
-      "version": "0.2.0.0"
+      "version": "0.2.1.0"
     },
     {
       "id": "dd0be2ea-f733-4d65-bb34-a28f4624fb14",

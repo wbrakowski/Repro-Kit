@@ -1,8 +1,34 @@
 # Changelog
 
+## 0.2.1.0 (2026-12-07)
+
+Corrections from the review of version 0.2.0.0, most of them for the anonymization. The compiled app in the repository root is this version. A file written by 0.2.0.0 still imports.
+
+### Anonymization
+
+- **User names are replaced.** The user id stayed in every ledger entry of an anonymized file, because the field name ends with "id". A field now counts as a user name when it points to the user table or to a field that holds a user name, or when its name contains "User ID" or "User Name". This is the one value that is also replaced in primary keys and in references to them (the user setup and every field that points to it): the same name gets the same replacement everywhere, so the records still fit together after the import. A keep rule is refused for such a field, because keeping one side would break the link. A field with less than 17 characters gets a shorter replacement without the mark `ANON-`.
+- **BLOB fields are left empty** in an anonymized file. Their content cannot be checked. A BLOB is listed on the page **Repro Kit Personal Fields** and can be kept with a rule.
+- **Letters in phone and identity numbers** are replaced by other letters, digits by other digits. Before, only the digits changed, so a tax code with letters or a name typed into a phone field stayed readable. An IBAN keeps its letters.
+- **Description of the G/L entry** that comes with the open entries is replaced, like the descriptions of customer and vendor entries.
+- **Manifest:** an anonymized file no longer contains the description of the kit and the root filter. The name of the source company is replaced the same way as in the tables.
+- **Kept fields are visible.** A file with keep rules still says anonymized, but the manifest now names the kept fields per table, the import check warns about them, and the export tells how many fields were kept. Keep rules hold for the whole environment, the messages say so.
+- **E-mail addresses** get the same replacement in a long and in a short field, and stay upper case in a Code field.
+- The tooltip of **Anonymize on Export** says what really happens: street addresses are replaced, post code, city and country stay.
+
+### Other corrections
+
+- **Upgrade:** the step that switches **Anonymize on Export** on for kits from before 0.2 now uses an upgrade tag. Version 0.2.0.0 ran the step without a tag, so for the first upgrade the version decides once whether the step is still needed. A kit that was switched off on purpose under 0.2.0.0 stays off. A new installation sets the tag at once.
+- The kit list shows **Anonymize on Export** only for kits of the environment. An imported kit cannot be exported.
+- **Repro Kit - Collect** can read the rules for personal fields but not change them. The actions **Keep** and **Replace** are disabled without write permission.
+- Entry packs: the detailed entries of many ledger entries are read in blocks of 200 instead of one query per entry. When several items are above the limit of 10,000 entries, the note counts them instead of naming only the first one. When the kit is full before the entry packs start, a record without entries no longer marks its tables as truncated. Once a pack did not fit, the tables of the records that follow are still marked without a look at their entries. When a pack is left out because a table cannot be read, the other tables of the pack say so.
+- Collector: when a record has more than 1,000 lines in a small table, the table line is marked and says that only the first 1,000 lines were checked for the entry packs. Before, the items of the other lines silently got no entries. Only fields that point to an item, customer or vendor are read for this check.
+- The tooltip of **Include Open Entries** names the one G/L entry the pack takes.
+- The codeunits for anonymization, entry packs and upgrade are internal.
+- Tests remove exactly the companies and kits they created instead of every company that starts with `REPRO-TEST` and every kit that starts with `T`. 18 more tests, 87 tests.
+
 ## 0.2.0.0 (2026-12-07)
 
-Kit files are anonymized by default, and a kit can bring the inventory and the open entries of the records it uses. The compiled app in the repository root is this version. Upgrading from 0.1.0.0 keeps the kit register and switches **Anonymize on Export** on for the kits that exist.
+Kit files are anonymized by default, and a kit can bring the inventory and the open entries of the records it uses. Upgrading from 0.1.0.0 keeps the kit register and switches **Anonymize on Export** on for the kits that exist.
 
 - Two page tests for the kit card and the page **Repro Kit Personal Fields**, 69 tests.
 - Kit card: the switches for the entry packs and the anonymization are in **General**, the table list follows directly and **Company** comes last. The web client only opens the first groups of a card, so with groups of their own the switches and the table list were collapsed. A kit of this environment shows **Anonymize on Export**, an imported kit shows **Anonymized** instead.

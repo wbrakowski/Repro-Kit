@@ -8,6 +8,7 @@ codeunit 98510 "Repro Kit Mgt."
         ImportedMsg: Label 'The kit %1 was imported into the company %2.', Comment = '%1=kit code, %2=company name';
         BlockedErr: Label 'The kit cannot be imported. Resolve the blocking findings first.';
         ImportedKitErr: Label 'The kit %1 was imported from a file. Its records exist only in the file, not in this environment. Import the file again to get a new company.', Comment = '%1=kit code';
+        KeptFieldsMsg: Label 'The file is marked as anonymized, but %1 personal fields keep their real values because of keep rules. Keep rules hold for all kits of this environment. The action Personal Fields on the kit card shows them.', Comment = '%1=number of fields';
 
     procedure SetRootRecord(var ReproKit: Record "Repro Kit"; var RootRef: RecordRef)
     begin
@@ -29,6 +30,8 @@ codeunit 98510 "Repro Kit Mgt."
     begin
         CheckNotImported(ReproKit);
         Exporter.Export(ReproKit);
+        if GuiAllowed() and (Exporter.GetKeptFieldCount() > 0) then
+            Message(KeptFieldsMsg, Exporter.GetKeptFieldCount());
     end;
 
     procedure ImportFromFile()

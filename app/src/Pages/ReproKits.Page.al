@@ -45,8 +45,10 @@ page 98511 "Repro Kits"
                 field("Delete After"; Rec."Delete After")
                 {
                 }
-                field("Anonymize on Export"; Rec."Anonymize on Export")
+                field("Anonymize on Export"; AnonymizeOnExport)
                 {
+                    Caption = 'Anonymize on Export';
+                    ToolTip = 'Specifies that personal data is replaced when the kit file is written. An imported kit cannot be exported, so it never shows Yes here. Its column Anonymized says whether its file was anonymized.';
                 }
                 field(Anonymized; Rec.Anonymized)
                 {
@@ -223,11 +225,17 @@ page 98511 "Repro Kits"
         IsLocalKit: Boolean;
         HasCompany: Boolean;
         CanCreateCompany: Boolean;
+        AnonymizeOnExport: Boolean;
         CreateCompanyQst: Label 'Create a company for the kit %1 and copy the records into it?', Comment = '%1=kit code';
         DeleteCompanyQst: Label 'Delete the company %1 with all its data?', Comment = '%1=company name';
         DeleteCompanyAgainQst: Label 'The company %1 and all its data will be lost. Do you really want to delete it?', Comment = '%1=company name';
         DeleteExpiredQst: Label 'Delete the companies of all expired kits?';
         ExpiredDeletedMsg: Label '%1 companies were deleted.', Comment = '%1=number of companies';
+
+    trigger OnAfterGetRecord()
+    begin
+        AnonymizeOnExport := Rec."Anonymize on Export" and (Rec.Origin <> Rec.Origin::Imported);
+    end;
 
     trigger OnAfterGetCurrRecord()
     begin
