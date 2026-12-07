@@ -1,9 +1,13 @@
 namespace ReproKit.Test;
 
+using Microsoft.Finance.GeneralLedger.Ledger;
+using Microsoft.Sales.Receivables;
 using ReproKit;
 using System.Environment;
 using System.IO;
+using System.Security.User;
 using System.TestLibraries.Utilities;
+using System.Upgrade;
 using System.Utilities;
 
 codeunit 98621 "Repro Anonymizer Test"
@@ -15,11 +19,16 @@ codeunit 98621 "Repro Anonymizer Test"
         Assert: Codeunit "Library Assert";
         Library: Codeunit "Repro Test Library";
         Classifier: Codeunit "Repro Kit Field Classifier";
+        Json: Codeunit "Repro Kit Json";
         PersonNameTok: Label 'Ada Example', Locked = true;
         AddressTok: Label 'Example Road 12', Locked = true;
         EMailTok: Label 'ada@example.test', Locked = true;
         PhoneTok: Label '+49 30 1234-56', Locked = true;
         IbanTok: Label 'DE02120300000000202051', Locked = true;
+        IdentityNoTok: Label 'RSSMRA85T10A562S', Locked = true;
+        UserNameTok: Label 'ADA.EXAMPLE', Locked = true;
+        SubstituteTok: Label 'BOB.EXAMPLE', Locked = true;
+        NotesTok: Label 'Ada Example prefers a call in the morning.', Locked = true;
 
     [Test]
     procedure ClassifierFindsThePersonalFields()
@@ -41,7 +50,71 @@ codeunit 98621 "Repro Anonymizer Test"
         AssertCategory(TempPersonalField, TestPerson.FieldNo(IBAN), TempPersonalField.Category::Bank);
         Assert.IsFalse(TempPersonalField.Get(Database::"Repro Test Person", TestPerson.FieldNo("No.")), 'A primary key field can be replaced.');
         Assert.IsFalse(TempPersonalField.Get(Database::"Repro Test Person", TestPerson.FieldNo("Header Code")), 'A field with a table relation can be replaced.');
-        Assert.IsFalse(TempPersonalField.Get(Database::"Repro Test Person", TestPerson.FieldNo(Notes)), 'A BLOB field can be replaced.');
+        AssertCategory(TempPersonalField, TestPerson.FieldNo(Notes), TempPersonalField.Category::Blob);
+    end;
+
+    [Test]
+    procedure UserNamesAreFoundInKeysAndReferences()
+    var
+        TestUserSetup: Record "Repro Test User Setup";
+        TestUserDoc: Record "Repro Test User Doc";
+        TempSetupField: Record "Repro Kit Personal Field" temporary;
+        TempDocField: Record "Repro Kit Personal Field" temporary;
+    begin
+        Library.ClearData();
+
+        Classifier.GetFields(Database::"Repro Test User Setup", TempSetupField);
+        Classifier.GetFields(Database::"Repro Test User Doc", TempDocField);
+
+        AssertCategory(TempSetupField, TestUserSetup.FieldNo("User ID"), TempSetupField.Category::"User Name");
+        AssertCategory(TempSetupField, TestUserSetup.FieldNo(Substitute), TempSetupField.Category::"User Name");
+        AssertCategory(TempDocField, TestUserDoc.FieldNo("User ID"), TempDocField.Category::"User Name");
+        AssertCategory(TempDocField, TestUserDoc.FieldNo("Assigned User ID"), TempDocField.Category::"User Name");
+        AssertCategory(TempDocField, TestUserDoc.FieldNo("Posted By"), TempDocField.Category::"User Name");
+        AssertCategory(TempDocField, TestUserDoc.FieldNo("Created By User ID"), TempDocField.Category::"User Name");
+        Assert.IsTrue(TempDocField.Get(Database::"Repro Test User Doc", TestUserDoc.FieldNo("Device ID")), 'The device id is no candidate.');
+        Assert.AreEqual(TempDocField.Action::" ", TempDocField.Action, 'An id that is no user name is replaced.');
+        Assert.IsFalse(TempDocField.Get(Database::"Repro Test User Doc", TestUserDoc.FieldNo("No.")), 'A primary key without a user name can be replaced.');
+    end;
+
+    [Test]
+    procedure StandardUserFieldsAndGLDescriptionAreReplaced()
+    var
+        CustLedgerEntry: Record "Cust. Ledger Entry";
+        GLEntry: Record "G/L Entry";
+        UserSetup: Record "User Setup";
+        TempLedgerField: Record "Repro Kit Personal Field" temporary;
+        TempGLField: Record "Repro Kit Personal Field" temporary;
+        TempSetupField: Record "Repro Kit Personal Field" temporary;
+    begin
+        // Metadata only: no record of a standard table is read or written.
+        Classifier.GetFields(Database::"Cust. Ledger Entry", TempLedgerField);
+        Classifier.GetFields(Database::"G/L Entry", TempGLField);
+        Classifier.GetFields(Database::"User Setup", TempSetupField);
+
+        AssertCategory(TempLedgerField, CustLedgerEntry.FieldNo("User ID"), TempLedgerField.Category::"User Name");
+        AssertCategory(TempGLField, GLEntry.FieldNo("User ID"), TempGLField.Category::"User Name");
+        AssertCategory(TempGLField, GLEntry.FieldNo(Description), TempGLField.Category::Rule);
+        AssertCategory(TempSetupField, UserSetup.FieldNo("User ID"), TempSetupField.Category::"User Name");
+    end;
+
+    [Test]
+    procedure LinkedUserFieldCannotBeKeptAlone()
+    var
+        TestUserSetup: Record "Repro Test User Setup";
+        TestUserDoc: Record "Repro Test User Doc";
+        FieldRule: Record "Repro Kit Field Rule";
+    begin
+        Library.ClearData();
+
+        asserterror Classifier.SetAction(Database::"Repro Test User Setup", TestUserSetup.FieldNo("User ID"), "Repro Kit Field Action"::Keep);
+        Assert.ExpectedError('replaced together');
+
+        asserterror Classifier.SetAction(Database::"Repro Test User Doc", TestUserDoc.FieldNo("Assigned User ID"), "Repro Kit Field Action"::Keep);
+        Assert.ExpectedError('replaced together');
+
+        Classifier.SetAction(Database::"Repro Test User Doc", TestUserDoc.FieldNo("User ID"), "Repro Kit Field Action"::Keep);
+        Assert.IsTrue(FieldRule.Get(Database::"Repro Test User Doc", TestUserDoc.FieldNo("User ID")), 'A user name outside keys and references cannot be kept.');
     end;
 
     [Test]
@@ -110,6 +183,8 @@ codeunit 98621 "Repro Anonymizer Test"
         Replaced := Anonymizer.Replace(EMailTok, Category::"E-Mail", 80);
         Assert.IsTrue(Replaced.EndsWith('@example.com'), 'The e-mail has another domain.');
         Assert.IsTrue(StrLen(Anonymizer.Replace(EMailTok, Category::"E-Mail", 20)) <= 20, 'The e-mail is longer than the field.');
+        Assert.AreEqual(Replaced, Anonymizer.Replace(EMailTok, Category::"E-Mail", 30), 'The e-mail differs between a long and a short field.');
+        Assert.AreEqual(UpperCase(Replaced), Anonymizer.Replace(UpperCase(EMailTok), Category::"E-Mail", 80), 'The e-mail of a Code field is not upper case.');
 
         Replaced := Anonymizer.Replace(PhoneTok, Category::Phone, 30);
         Assert.AreNotEqual(PhoneTok, Replaced, 'The phone number was not replaced.');
@@ -119,6 +194,41 @@ codeunit 98621 "Repro Anonymizer Test"
         Replaced := Anonymizer.Replace(IbanTok, Category::Bank, 50);
         Assert.AreNotEqual(IbanTok, Replaced, 'The IBAN was not replaced.');
         Assert.IsTrue(Replaced.StartsWith('DE'), 'The country of the IBAN changed.');
+    end;
+
+    [Test]
+    procedure LettersInIdentityAndPhoneNumbersAreReplaced()
+    var
+        Anonymizer: Codeunit "Repro Kit Anonymizer";
+        Category: Enum "Repro Kit Field Category";
+        Replaced: Text;
+    begin
+        Anonymizer.StartRun();
+
+        Replaced := Anonymizer.Replace(IdentityNoTok, Category::"Identity Number", 30);
+        Assert.IsFalse(Replaced.Contains('RSSMRA'), 'The letters of the identity number stayed.');
+        Assert.AreEqual(GetShape(IdentityNoTok), GetShape(Replaced), 'The shape of the identity number changed.');
+
+        Replaced := Anonymizer.Replace('ask for Ada Example', Category::Phone, 30);
+        Assert.IsFalse(Replaced.Contains('Example'), 'A name in a phone field stayed.');
+        Assert.AreEqual(GetShape('ask for Ada Example'), GetShape(Replaced), 'The shape of the text in the phone field changed.');
+    end;
+
+    [Test]
+    procedure UserNameReplacementDoesNotDependOnTheLength()
+    var
+        Anonymizer: Codeunit "Repro Kit Anonymizer";
+        Category: Enum "Repro Kit Field Category";
+        Replaced: Text;
+    begin
+        Anonymizer.StartRun();
+
+        Replaced := Anonymizer.Replace('AB', Category::"User Name", 50);
+
+        Assert.IsTrue(Replaced.StartsWith('ANON-'), 'The replacement is not marked.');
+        Assert.AreEqual(17, StrLen(Replaced), 'A short user name got a short replacement. Two of them could collide in a key.');
+        Assert.AreEqual(Replaced, Anonymizer.Replace('ab', Category::"User Name", 65), 'The same user got two replacements.');
+        Assert.AreNotEqual(Replaced, Anonymizer.Replace('AC', Category::"User Name", 50), 'Two users got the same replacement.');
     end;
 
     [Test]
@@ -364,6 +474,262 @@ codeunit 98621 "Repro Anonymizer Test"
         Cleanup();
     end;
 
+    [Test]
+    procedure UserNameIsReplacedTheSameWayInKeyAndReferences()
+    var
+        TestUserSetup: Record "Repro Test User Setup";
+        TestUserDoc: Record "Repro Test User Doc";
+        ReproKit: Record "Repro Kit";
+        DataCompression: Codeunit "Data Compression";
+        TempBlob: Codeunit "Temp Blob";
+        SetupFile: Text;
+        DocFile: Text;
+        Replaced: Text;
+    begin
+        Library.ClearData();
+        ReproKit := CreateUserKit('T-USER');
+
+        BuildKit(ReproKit, TempBlob, DataCompression);
+
+        SetupFile := ReadEntry(DataCompression, GetFileName(Database::"Repro Test User Setup"));
+        DocFile := ReadEntry(DataCompression, GetFileName(Database::"Repro Test User Doc"));
+        Assert.IsFalse(SetupFile.Contains(UserNameTok), 'The user setup in the file has the real user name.');
+        Assert.IsFalse(SetupFile.Contains(SubstituteTok), 'The user setup in the file has the real substitute.');
+        Assert.IsFalse(DocFile.Contains(UserNameTok), 'The document in the file has the real user name.');
+        Replaced := GetValue(DataCompression, Database::"Repro Test User Doc", TestUserDoc.FieldNo("User ID"));
+        Assert.IsTrue(Replaced.StartsWith('ANON-'), 'The user name was not replaced.');
+        Assert.AreEqual(Replaced, GetValue(DataCompression, Database::"Repro Test User Doc", TestUserDoc.FieldNo("Assigned User ID")), 'The reference to the user setup got another replacement.');
+        Assert.AreEqual(Replaced, GetValue(DataCompression, Database::"Repro Test User Doc", TestUserDoc.FieldNo("Posted By")), 'The second reference to the user setup got another replacement.');
+        Assert.AreEqual(Replaced, GetValue(DataCompression, Database::"Repro Test User Doc", TestUserDoc.FieldNo("Created By User ID")), 'The user name without a relation got another replacement.');
+        Assert.IsTrue(SetupFile.Contains(StrSubstNo('"%1":"%2"', TestUserSetup.FieldNo("User ID"), Replaced)), 'The key of the user setup got another replacement.');
+        Assert.AreEqual('SCANNER-7', GetValue(DataCompression, Database::"Repro Test User Doc", TestUserDoc.FieldNo("Device ID")), 'An id that is no user name changed.');
+        Assert.AreEqual('U1', GetValue(DataCompression, Database::"Repro Test User Doc", TestUserDoc.FieldNo("No.")), 'A key without a user name changed.');
+        DataCompression.CloseZipArchive();
+    end;
+
+    [Test]
+    [TransactionModel(TransactionModel::AutoCommit)]
+    procedure ReplacedUserNameStillLinksTheRecordsAfterImport()
+    var
+        TestUserSetup: Record "Repro Test User Setup";
+        TestUserDoc: Record "Repro Test User Doc";
+        ReproKit: Record "Repro Kit";
+        ImportedKit: Record "Repro Kit";
+        Exporter: Codeunit "Repro Kit Exporter";
+        Importer: Codeunit "Repro Kit Importer";
+        ReproKitMgt: Codeunit "Repro Kit Mgt.";
+        TempBlob: Codeunit "Temp Blob";
+        TargetRef: RecordRef;
+        InStr: InStream;
+        AssignedUser: Text;
+        Substitute: Text;
+    begin
+        Cleanup();
+        ReproKit := CreateUserKit('TEST-USER');
+        Assert.IsTrue(TestUserSetup.Get(UserNameTok), 'The user setup of the test is missing.');
+        Exporter.BuildKit(ReproKit, TempBlob);
+
+        TempBlob.CreateInStream(InStr);
+        Importer.Open(InStr);
+        Importer.Import(ImportedKit);
+        Importer.Close();
+
+        TargetRef.Open(Database::"Repro Test User Doc", false, ImportedKit."Company Name");
+        Assert.IsTrue(TargetRef.FindFirst(), 'The document is missing in the new company.');
+        AssignedUser := Format(TargetRef.Field(TestUserDoc.FieldNo("Assigned User ID")).Value());
+        Assert.IsTrue(AssignedUser.StartsWith('ANON-'), 'The real user name arrived in the new company.');
+        TargetRef.Close();
+        TargetRef.Open(Database::"Repro Test User Setup", false, ImportedKit."Company Name");
+        Assert.AreEqual(2, TargetRef.Count(), 'Wrong number of user setups in the new company.');
+        Assert.IsTrue(TargetRef.GetBySystemId(TestUserSetup.SystemId), 'The user setup is missing in the new company.');
+        Assert.AreEqual(AssignedUser, Format(TargetRef.Field(TestUserSetup.FieldNo("User ID")).Value()), 'The document points to a user setup that does not exist.');
+        Substitute := Format(TargetRef.Field(TestUserSetup.FieldNo(Substitute)).Value());
+        TargetRef.Field(TestUserSetup.FieldNo("User ID")).SetRange(Substitute);
+        Assert.IsFalse(TargetRef.IsEmpty(), 'The substitute of the user setup does not exist in the new company.');
+        TargetRef.Close();
+        Assert.AreNotEqual('', ImportedKit."Source Company Name", 'The imported kit has no source company.');
+        Assert.AreNotEqual(CompanyName(), ImportedKit."Source Company Name", 'The name of the source company arrived with an anonymized file.');
+
+        ReproKitMgt.DeleteCompany(ImportedKit);
+        Cleanup();
+    end;
+
+    [Test]
+    procedure BlobIsLeftEmptyUnlessARuleKeepsIt()
+    var
+        TestPerson: Record "Repro Test Person";
+        ReproKit: Record "Repro Kit";
+        CheckLines: Record "Repro Kit Check Line" temporary;
+        Compatibility: Codeunit "Repro Kit Compatibility";
+        Exporter: Codeunit "Repro Kit Exporter";
+        DataCompression: Codeunit "Data Compression";
+        TempBlob: Codeunit "Temp Blob";
+        Manifest: JsonObject;
+    begin
+        Library.ClearData();
+        ReproKit := CreatePersonKit('T-BLOB');
+        SetNotes('P1', NotesTok);
+
+        Manifest := BuildKit(ReproKit, TempBlob, DataCompression);
+
+        Assert.AreEqual('', GetValue(DataCompression, Database::"Repro Test Person", TestPerson.FieldNo(Notes)), 'The content of a BLOB reached an anonymized file.');
+        Assert.IsTrue(GetAnonymizedFields(Manifest, Database::"Repro Test Person").Contains(TestPerson.FieldNo(Notes)), 'The manifest does not list the BLOB as replaced.');
+        Assert.AreEqual(0, GetFieldNos(Manifest, Database::"Repro Test Person", 'keptFields').Count(), 'The manifest names kept fields although there is no rule.');
+        DataCompression.CloseZipArchive();
+
+        Classifier.SetAction(Database::"Repro Test Person", TestPerson.FieldNo(Notes), "Repro Kit Field Action"::Keep);
+        Manifest := BuildKit(ReproKit, TempBlob, DataCompression);
+
+        Assert.AreNotEqual('', GetValue(DataCompression, Database::"Repro Test Person", TestPerson.FieldNo(Notes)), 'A kept BLOB is empty.');
+        Assert.IsTrue(GetFieldNos(Manifest, Database::"Repro Test Person", 'keptFields').Contains(TestPerson.FieldNo(Notes)), 'The manifest does not name the kept field.');
+        DataCompression.CloseZipArchive();
+        Exporter.BuildKit(ReproKit, TempBlob);
+        Assert.AreEqual(1, Exporter.GetKeptFieldCount(), 'The exporter does not count the kept field.');
+
+        Compatibility.Check(Manifest, CheckLines);
+        CheckLines.SetFilter(Description, '*keep their real values*');
+        Assert.AreEqual(1, CheckLines.Count(), 'The import check does not warn about kept fields.');
+        Assert.IsTrue(CheckLines.FindFirst(), 'The warning about kept fields is missing.');
+        Assert.IsTrue(CheckLines.Description.Contains('Notes'), 'The warning does not name the kept field.');
+        Assert.AreEqual(CheckLines.Severity::Warning, CheckLines.Severity, 'A kept field blocks the import.');
+    end;
+
+    [Test]
+    procedure AnonymizedManifestHasNoFreeText()
+    var
+        ReproKit: Record "Repro Kit";
+        DataCompression: Codeunit "Data Compression";
+        TempBlob: Codeunit "Temp Blob";
+        Manifest: JsonObject;
+    begin
+        Library.ClearData();
+        ReproKit := CreatePersonKit('T-MANI');
+        ReproKit.Description := 'Order of Ada Example';
+        ReproKit.Modify(false);
+
+        Manifest := BuildKit(ReproKit, TempBlob, DataCompression);
+        DataCompression.CloseZipArchive();
+
+        Assert.AreEqual('', Json.GetText(Manifest, 'description'), 'The description reached an anonymized file.');
+        Assert.AreEqual('', Json.GetText(Manifest, 'rootFilter'), 'The root filter reached an anonymized file.');
+        Assert.AreNotEqual('', Json.GetText(Manifest, 'sourceCompany'), 'The manifest has no source company.');
+        Assert.AreNotEqual(CompanyName(), Json.GetText(Manifest, 'sourceCompany'), 'The name of the company reached an anonymized file.');
+
+        ReproKit."Anonymize on Export" := false;
+        ReproKit.Modify(false);
+        Manifest := BuildKit(ReproKit, TempBlob, DataCompression);
+        DataCompression.CloseZipArchive();
+
+        Assert.AreEqual('Order of Ada Example', Json.GetText(Manifest, 'description'), 'The description is missing in a file that is not anonymized.');
+        Assert.AreNotEqual('', Json.GetText(Manifest, 'rootFilter'), 'The root filter is missing in a file that is not anonymized.');
+        Assert.AreEqual(CompanyName(), Json.GetText(Manifest, 'sourceCompany'), 'Wrong source company in a file that is not anonymized.');
+    end;
+
+    [Test]
+    procedure UpgradeFromBeforeAnonymizationSwitchesItOn()
+    var
+        ReproKit: Record "Repro Kit";
+        ReproKitUpgrade: Codeunit "Repro Kit Upgrade";
+    begin
+        Library.ClearData();
+        CreateKitWithoutAnonymization('T-UPG');
+
+        ReproKitUpgrade.SwitchOnAnonymization(GetNewUpgradeTag(), Version.Create(0, 1, 0, 0));
+
+        Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
+        Assert.IsTrue(ReproKit."Anonymize on Export", 'A kit from before version 0.2 still exports real data.');
+    end;
+
+    [Test]
+    procedure UpgradeDoesNotSwitchAnonymizationOnAgain()
+    var
+        ReproKit: Record "Repro Kit";
+        ReproKitUpgrade: Codeunit "Repro Kit Upgrade";
+        UpgradeTag: Codeunit "Upgrade Tag";
+        TagCode: Code[250];
+    begin
+        // Version 0.2.0.0 ran the step without an upgrade tag. A kit that was switched off there on purpose stays off.
+        Library.ClearData();
+        CreateKitWithoutAnonymization('T-UPG');
+        TagCode := GetNewUpgradeTag();
+
+        ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 2, 0, 0));
+
+        Assert.IsTrue(UpgradeTag.HasDatabaseUpgradeTag(TagCode), 'The upgrade tag was not set.');
+        Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
+        Assert.IsFalse(ReproKit."Anonymize on Export", 'The upgrade from version 0.2.0.0 switched the anonymization on again.');
+
+        ReproKitUpgrade.SwitchOnAnonymization(TagCode, Version.Create(0, 1, 0, 0));
+
+        Assert.IsTrue(ReproKit.Get('T-UPG'), 'The kit is missing.');
+        Assert.IsFalse(ReproKit."Anonymize on Export", 'The step ran although its upgrade tag is set.');
+    end;
+
+    local procedure CreateKitWithoutAnonymization(KitCode: Code[20])
+    var
+        ReproKit: Record "Repro Kit";
+    begin
+        ReproKit := Library.CreateKit(KitCode, Library.CreateHeader('H1'), 0);
+        ReproKit."Anonymize on Export" := false;
+        ReproKit.Modify(false);
+    end;
+
+    local procedure GetNewUpgradeTag(): Code[250]
+    begin
+        exit(CopyStr('REPRO-TEST-' + Format(CreateGuid(), 0, 4), 1, 250));
+    end;
+
+    local procedure CreateUserKit(KitCode: Code[20]): Record "Repro Kit"
+    var
+        TestUserSetup: Record "Repro Test User Setup";
+        TestUserDoc: Record "Repro Test User Doc";
+    begin
+        TestUserSetup.Init();
+        TestUserSetup."User ID" := SubstituteTok;
+        TestUserSetup.Insert(false);
+        TestUserSetup.Init();
+        TestUserSetup."User ID" := UserNameTok;
+        TestUserSetup.Substitute := SubstituteTok;
+        TestUserSetup.Insert(false);
+        TestUserDoc.Init();
+        TestUserDoc."No." := 'U1';
+        TestUserDoc."User ID" := UserNameTok;
+        TestUserDoc."Assigned User ID" := UserNameTok;
+        TestUserDoc."Posted By" := UserNameTok;
+        TestUserDoc."Created By User ID" := UserNameTok;
+        TestUserDoc."Device ID" := 'SCANNER-7';
+        TestUserDoc.Insert(false);
+        exit(Library.CreateKit(KitCode, TestUserDoc, 0));
+    end;
+
+    local procedure SetNotes(PersonNo: Code[20]; Notes: Text)
+    var
+        TestPerson: Record "Repro Test Person";
+        OutStr: OutStream;
+    begin
+        Assert.IsTrue(TestPerson.Get(PersonNo), 'The person of the test is missing.');
+        TestPerson.Notes.CreateOutStream(OutStr, TextEncoding::UTF8);
+        OutStr.WriteText(Notes);
+        TestPerson.Modify(false);
+    end;
+
+    local procedure GetShape(Value: Text) Shape: Text
+    var
+        Index: Integer;
+    begin
+        for Index := 1 to StrLen(Value) do
+            case true of
+                Value[Index] in ['0' .. '9']:
+                    Shape += '9';
+                Value[Index] in ['A' .. 'Z']:
+                    Shape += 'A';
+                Value[Index] in ['a' .. 'z']:
+                    Shape += 'a';
+                else
+                    Shape += CopyStr(Value, Index, 1);
+            end;
+    end;
+
     local procedure CreatePersonKit(KitCode: Code[20]): Record "Repro Kit"
     var
         TestPerson: Record "Repro Test Person";
@@ -449,7 +815,12 @@ codeunit 98621 "Repro Anonymizer Test"
         exit(ValueToken.AsValue().AsText());
     end;
 
-    local procedure GetAnonymizedFields(Manifest: JsonObject; TableID: Integer) FieldNos: List of [Integer]
+    local procedure GetAnonymizedFields(Manifest: JsonObject; TableID: Integer): List of [Integer]
+    begin
+        exit(GetFieldNos(Manifest, TableID, 'anonymizedFields'));
+    end;
+
+    local procedure GetFieldNos(Manifest: JsonObject; TableID: Integer; PropertyName: Text) FieldNos: List of [Integer]
     var
         TablesToken: JsonToken;
         TableToken: JsonToken;
@@ -461,7 +832,7 @@ codeunit 98621 "Repro Anonymizer Test"
         foreach TableToken in TablesToken.AsArray() do begin
             TableToken.AsObject().Get('id', IdToken);
             if IdToken.AsValue().AsInteger() = TableID then begin
-                TableToken.AsObject().Get('anonymizedFields', FieldsToken);
+                TableToken.AsObject().Get(PropertyName, FieldsToken);
                 foreach FieldToken in FieldsToken.AsArray() do
                     FieldNos.Add(FieldToken.AsValue().AsInteger());
             end;
@@ -481,17 +852,9 @@ codeunit 98621 "Repro Anonymizer Test"
     end;
 
     local procedure Cleanup()
-    var
-        Company: Record Company;
-        ReproKit: Record "Repro Kit";
-        ReproKitTable: Record "Repro Kit Table";
     begin
-        Company.SetFilter(Name, 'REPRO-TEST*');
-        Company.DeleteAll(false);
-        ReproKit.SetFilter("Code", 'TEST*');
-        ReproKit.DeleteAll(false);
-        ReproKitTable.SetFilter("Kit Code", 'TEST*');
-        ReproKitTable.DeleteAll(false);
+        Library.RemoveTestKit('TEST-ANON');
+        Library.RemoveTestKit('TEST-USER');
         Library.ClearData();
         Commit();
     end;

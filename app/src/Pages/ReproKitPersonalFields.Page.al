@@ -52,8 +52,9 @@ page 98541 "Repro Kit Personal Fields"
             action(KeepField)
             {
                 Caption = 'Keep';
-                ToolTip = 'Keeps the real values of the selected field in kit files. Use this when the error you want to reproduce depends on the value. The decision holds for all kits of this environment.';
+                ToolTip = 'Keeps the real values of the selected field in kit files. Use this when the error you want to reproduce depends on the value. The decision holds for all kits of this environment. The file and the import check name the fields that are kept.';
                 Image = Lock;
+                Enabled = CanChangeRules;
 
                 trigger OnAction()
                 begin
@@ -65,6 +66,7 @@ page 98541 "Repro Kit Personal Fields"
                 Caption = 'Replace';
                 ToolTip = 'Replaces the values of the selected field in kit files. Use this for a field with personal data that was not recognized. The decision holds for all kits of this environment.';
                 Image = Change;
+                Enabled = CanChangeRules;
 
                 trigger OnAction()
                 begin
@@ -116,7 +118,16 @@ page 98541 "Repro Kit Personal Fields"
     var
         Classifier: Codeunit "Repro Kit Field Classifier";
         ShowsAll: Boolean;
+        CanChangeRules: Boolean;
         ActionStyle: Text;
+
+    // The rules hold for the whole environment, so only a user who may write them gets the two actions.
+    trigger OnOpenPage()
+    var
+        FieldRule: Record "Repro Kit Field Rule";
+    begin
+        CanChangeRules := FieldRule.WritePermission();
+    end;
 
     procedure SetKit(ReproKit: Record "Repro Kit")
     begin
@@ -154,9 +165,6 @@ page 98541 "Repro Kit Personal Fields"
         TableID := Rec."Table ID";
         FieldNo := Rec."Field No.";
         Classifier.SetAction(TableID, FieldNo, NewAction);
-        Rec.Reset();
-        Rec.SetRange("Table ID", TableID);
-        Rec.DeleteAll();
         Classifier.GetFields(TableID, Rec);
         if not ShowsAll then
             Rec.SetFilter(Action, '<>%1', Rec.Action::" ");

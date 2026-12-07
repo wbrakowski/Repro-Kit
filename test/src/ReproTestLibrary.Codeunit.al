@@ -1,6 +1,7 @@
 namespace ReproKit.Test;
 
 using ReproKit;
+using System.Environment;
 
 codeunit 98610 "Repro Test Library"
 {
@@ -23,11 +24,15 @@ codeunit 98610 "Repro Test Library"
         TestPerson: Record "Repro Test Person";
         TestPersonDoc: Record "Repro Test Person Doc";
         TestNamed: Record "Repro Test Named";
+        TestUserSetup: Record "Repro Test User Setup";
+        TestUserDoc: Record "Repro Test User Doc";
         FieldRule: Record "Repro Kit Field Rule";
     begin
         TestPerson.DeleteAll(false);
         TestPersonDoc.DeleteAll(false);
         TestNamed.DeleteAll(false);
+        TestUserSetup.DeleteAll(false);
+        TestUserDoc.DeleteAll(false);
         FieldRule.SetRange("Table ID", 98600, 98649);
         FieldRule.DeleteAll(false);
         TestHeader.DeleteAll(false);
@@ -42,6 +47,21 @@ codeunit 98610 "Repro Test Library"
         ReproKit.SetFilter("Code", 'T*');
         ReproKit.DeleteAll(false);
         ReproKitTable.SetFilter("Kit Code", 'T*');
+        ReproKitTable.DeleteAll(false);
+    end;
+
+    // Removes exactly the company and the register entry of one test kit, never a company of somebody else.
+    procedure RemoveTestKit(KitCode: Code[20])
+    var
+        Company: Record Company;
+        ReproKit: Record "Repro Kit";
+        ReproKitTable: Record "Repro Kit Table";
+    begin
+        if Company.Get(CopyStr('REPRO-' + KitCode, 1, MaxStrLen(Company.Name))) then
+            Company.Delete(false);
+        if ReproKit.Get(KitCode) then
+            ReproKit.Delete(false);
+        ReproKitTable.SetRange("Kit Code", KitCode);
         ReproKitTable.DeleteAll(false);
     end;
 

@@ -12,6 +12,7 @@ codeunit 98522 "Repro Kit Compatibility"
         MicrosoftTok: Label 'Microsoft', Locked = true;
         NoKitCodeErr: Label 'The file has no kit code.';
         NotAnonymizedMsg: Label 'The file is not anonymized. It can contain real names, addresses, e-mail addresses, phone numbers and bank data.';
+        KeptFieldsMsg: Label 'The file is anonymized, but %1 fields of the table %2 %3 keep their real values because of a keep rule: %4', Comment = '%1=number of fields, %2=table id, %3=table name, %4=field names';
         CannotCreateErr: Label 'The company cannot be created: %1', Comment = '%1=reason';
         KitHasCompanyErr: Label 'The kit %1 already has the company %2.', Comment = '%1=kit code, %2=company name';
         KitIsReplacedMsg: Label 'The kit %1 exists in the register without a company. Its register entry is replaced.', Comment = '%1=kit code';
@@ -103,9 +104,40 @@ codeunit 98522 "Repro Kit Compatibility"
     end;
 
     local procedure CheckAnonymized(Manifest: JsonObject; var CheckLines: Record "Repro Kit Check Line" temporary)
+    var
+        TableToken: JsonToken;
     begin
-        if not Json.GetBoolean(Manifest, 'anonymized') then
+        if not Json.GetBoolean(Manifest, 'anonymized') then begin
             AddLine(CheckLines, CheckLines.Severity::Warning, NotAnonymizedMsg);
+            exit;
+        end;
+        foreach TableToken in Json.GetArray(Manifest, 'tables') do
+            CheckKeptFields(TableToken.AsObject(), CheckLines);
+    end;
+
+    // A keep rule of the source environment leaves real values in a file that says anonymized.
+    local procedure CheckKeptFields(TableJson: JsonObject; var CheckLines: Record "Repro Kit Check Line" temporary)
+    var
+        KeptFields: JsonArray;
+    begin
+        KeptFields := Json.GetArray(TableJson, 'keptFields');
+        if KeptFields.Count() = 0 then
+            exit;
+        AddLine(CheckLines, CheckLines.Severity::Warning,
+            StrSubstNo(KeptFieldsMsg, KeptFields.Count(), Json.GetInteger(TableJson, 'id'), Json.GetText(TableJson, 'name'), GetFieldNames(TableJson, KeptFields)));
+    end;
+
+    local procedure GetFieldNames(TableJson: JsonObject; FieldNosJson: JsonArray) Names: Text
+    var
+        FieldToken: JsonToken;
+        FieldNos: List of [Integer];
+    begin
+        foreach FieldToken in FieldNosJson do
+            FieldNos.Add(FieldToken.AsValue().AsInteger());
+        foreach FieldToken in Json.GetArray(TableJson, 'fields') do
+            if FieldNos.Contains(Json.GetInteger(FieldToken.AsObject(), 'no')) then
+                Names += ', ' + Json.GetText(FieldToken.AsObject(), 'name');
+        exit(DelStr(Names, 1, 2));
     end;
 
     local procedure CheckVersion(Manifest: JsonObject; var CheckLines: Record "Repro Kit Check Line" temporary)

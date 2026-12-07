@@ -144,7 +144,7 @@ table 98500 "Repro Kit"
         field(20; "Anonymize on Export"; Boolean)
         {
             Caption = 'Anonymize on Export';
-            ToolTip = 'Specifies that names, addresses, e-mail addresses, phone numbers and bank data are replaced when the kit file is written. The same value gets the same replacement in every table. A company created in this environment is not affected.';
+            ToolTip = 'Specifies that names, street addresses, e-mail addresses, phone numbers, bank data, identity numbers and user names are replaced when the kit file is written, and that BLOB fields are left empty. Post code, city and country stay as they are. The same value gets the same replacement in every table. A company created in this environment is not affected.';
             InitValue = true;
         }
         field(21; Anonymized; Boolean)
@@ -161,7 +161,7 @@ table 98500 "Repro Kit"
         field(23; "Include Open Entries"; Boolean)
         {
             Caption = 'Include Open Entries';
-            ToolTip = 'Specifies that the kit takes the open ledger entries of the customers and vendors it uses together with their detailed entries, so that these customers and vendors have their balance in the new company. Closed entries and G/L entries are not taken.';
+            ToolTip = 'Specifies that the kit takes the open ledger entries of the customers and vendors it uses together with their detailed entries, so that these customers and vendors have their balance in the new company. Closed entries are not taken. Of the G/L entries only the last one is taken, because the number of the next entry depends on it.';
         }
     }
 

@@ -12,6 +12,7 @@ codeunit 98518 "Repro Kit Exporter"
         Converter: Codeunit "Repro Kit Value Converter";
         Classifier: Codeunit "Repro Kit Field Classifier";
         Anonymizer: Codeunit "Repro Kit Anonymizer";
+        KeptFieldCount: Integer;
         Anonymize: Boolean;
         FormatVersionTok: Label '1', Locked = true;
         ManifestFileTok: Label 'manifest.json', Locked = true;
@@ -42,6 +43,7 @@ codeunit 98518 "Repro Kit Exporter"
         Collector.GetRecords(TempKitRecord);
         Anonymize := ReproKit."Anonymize on Export";
         Anonymizer.StartRun();
+        KeptFieldCount := 0;
 
         DataCompression.CreateZipArchive();
         AddTables(ReproKit.Code, TempKitRecord, DataCompression, TablesJson);
@@ -49,6 +51,12 @@ codeunit 98518 "Repro Kit Exporter"
         TempBlob.CreateOutStream(OutStr);
         DataCompression.SaveZipArchive(OutStr);
         DataCompression.CloseZipArchive();
+    end;
+
+    // Personal fields of the last anonymized file that a keep rule left with their real values.
+    procedure GetKeptFieldCount(): Integer
+    begin
+        exit(KeptFieldCount);
     end;
 
     local procedure AddTables(KitCode: Code[20]; var TempKitRecord: Record "Repro Kit Record" temporary; var DataCompression: Codeunit "Data Compression"; var TablesJson: JsonArray)
@@ -73,6 +81,7 @@ codeunit 98518 "Repro Kit Exporter"
         ReproKitTable: Record "Repro Kit Table";
         RecRef: RecordRef;
         FieldNos: List of [Integer];
+        KeptFields: List of [Integer];
         ReplacedFields: Dictionary of [Integer, Integer];
         RecordsJson: JsonArray;
         TableJson: JsonObject;
@@ -81,7 +90,8 @@ codeunit 98518 "Repro Kit Exporter"
     begin
         GetExportFields(TableID, FieldNos);
         if Anonymize then
-            Classifier.GetReplacedFields(TableID, ReplacedFields);
+            Classifier.GetReplacedFields(TableID, ReplacedFields, KeptFields);
+        KeptFieldCount += KeptFields.Count();
         RecRef.Open(TableID);
         if KitRecords.FindSet() then
             repeat
@@ -103,8 +113,10 @@ codeunit 98518 "Repro Kit Exporter"
         TableJson.Add('file', FileName);
         TableJson.Add('fields', GetFieldsJson(TableID, FieldNos));
         TableJson.Add('notExportedFields', GetNotExportedFieldsJson(TableID));
-        if Anonymize then
+        if Anonymize then begin
             TableJson.Add('anonymizedFields', GetFieldNosJson(ReplacedFields.Keys()));
+            TableJson.Add('keptFields', GetFieldNosJson(KeptFields));
+        end;
         TablesJson.Add(TableJson);
     end;
 
@@ -119,14 +131,18 @@ codeunit 98518 "Repro Kit Exporter"
         exit(RecordJson);
     end;
 
-    // The real value of a replaced field never reaches the file.
+    // The real value of a replaced field never reaches the file. A replaced BLOB is not even read.
     local procedure GetValueText(FieldRef: FieldRef; ReplacedFields: Dictionary of [Integer, Integer]): Text
     var
+        Category: Enum "Repro Kit Field Category";
         CategoryNo: Integer;
     begin
         if not ReplacedFields.Get(FieldRef.Number(), CategoryNo) then
             exit(Converter.ToText(FieldRef));
-        exit(Anonymizer.Replace(Converter.ToText(FieldRef), "Repro Kit Field Category".FromInteger(CategoryNo), FieldRef.Length()));
+        Category := "Repro Kit Field Category".FromInteger(CategoryNo);
+        if Category = Category::Blob then
+            exit('');
+        exit(Anonymizer.Replace(Converter.ToText(FieldRef), Category, FieldRef.Length()));
     end;
 
     local procedure GetFieldNosJson(FieldNos: List of [Integer]): JsonArray
@@ -201,21 +217,39 @@ codeunit 98518 "Repro Kit Exporter"
         ApplicationVersion := SystemConstants.ApplicationVersion();
         ManifestJson.Add('formatVersion', FormatVersionTok);
         ManifestJson.Add('kitCode', ReproKit.Code);
-        ManifestJson.Add('description', ReproKit.Description);
+        ManifestJson.Add('description', GetFreeText(ReproKit.Description));
         ManifestJson.Add('createdAt', Format(CurrentDateTime(), 0, 9));
         ManifestJson.Add('anonymized', Anonymize);
         if not Anonymize then
             ManifestJson.Add('createdBy', UserId());
-        ManifestJson.Add('sourceCompany', CompanyName());
+        ManifestJson.Add('sourceCompany', GetSourceCompany());
         ManifestJson.Add('applicationVersion', ApplicationVersion);
         ManifestJson.Add('country', SelectStr(1, ConvertStr(ApplicationVersion, ' ', ',')));
         ManifestJson.Add('rootTableId', ReproKit."Root Table ID");
-        ManifestJson.Add('rootFilter', ReproKit."Root Filter");
+        ManifestJson.Add('rootFilter', GetFreeText(ReproKit."Root Filter"));
         ManifestJson.Add('entryPacks', GetEntryPacksJson(ReproKit));
         ManifestJson.Add('apps', GetAppsJson());
         ManifestJson.Add('tables', TablesJson);
         ManifestJson.WriteTo(ManifestText);
         exit(ManifestText);
+    end;
+
+    // Text the user typed can name a person or a customer, so an anonymized file leaves it out.
+    local procedure GetFreeText(Value: Text): Text
+    begin
+        if Anonymize then
+            exit('');
+        exit(Value);
+    end;
+
+    // The name of a company often is the name of the customer. It gets the replacement the same name gets in the tables.
+    local procedure GetSourceCompany(): Text
+    var
+        ReproKit: Record "Repro Kit";
+    begin
+        if not Anonymize then
+            exit(CompanyName());
+        exit(Anonymizer.Replace(CompanyName(), "Repro Kit Field Category"::Name, MaxStrLen(ReproKit."Source Company Name")));
     end;
 
     local procedure GetEntryPacksJson(ReproKit: Record "Repro Kit"): JsonObject

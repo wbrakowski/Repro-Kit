@@ -255,6 +255,95 @@ codeunit 98626 "Repro Entry Pack Test"
     end;
 
     [Test]
+    procedure NoteCountsAllItemsAboveTheLimit()
+    var
+        TestHeader: Record "Repro Test Header";
+        TestLine: Record "Repro Test Line";
+        ReproKit: Record "Repro Kit";
+        ReproKitTable: Record "Repro Kit Table";
+        TempReproKitRecord: Record "Repro Kit Record" temporary;
+        EntryNo: Integer;
+    begin
+        Initialize(1, 0);
+        TestHeader := CreateHeaderWithItem('H1', 'I1');
+        Library.CreateItem('I2', '');
+        Library.CreateLine('H1', 20000, TestLine.Type::Item, 'I2');
+        for EntryNo := 1 to 2 do
+            Library.CreateEntry(EntryNo, 'I1', true);
+        for EntryNo := 3 to 4 do
+            Library.CreateEntry(EntryNo, 'I2', true);
+        ReproKit := CreateKit('T1', TestHeader, 0, true, false);
+
+        Library.CollectKit(ReproKit, TempReproKitRecord);
+
+        TempReproKitRecord.SetRange("Table ID", Database::"Repro Test Entry");
+        Assert.IsTrue(TempReproKitRecord.IsEmpty(), 'An item above the limit got entries.');
+        Assert.IsTrue(ReproKitTable.Get('T1', Database::"Repro Test Entry"), 'The table line of the entries is missing.');
+        Assert.IsTrue(ReproKitTable."Skip Reason".Contains('and 1 more have more than 1 records'), 'The note does not count the second item.');
+    end;
+
+    [Test]
+    procedure DetailsOfManyEntriesAreReadInBlocks()
+    var
+        TestHeader: Record "Repro Test Header";
+        ReproKit: Record "Repro Kit";
+        TempReproKitRecord: Record "Repro Kit Record" temporary;
+        EntryNo: Integer;
+    begin
+        // More entries than one block of the detail query holds.
+        Initialize(0, 0);
+        TestHeader := CreateHeaderWithItem('H1', 'I1');
+        Library.CreateItem('I2', '');
+        for EntryNo := 1 to 450 do begin
+            Library.CreateEntry(EntryNo, 'I1', true);
+            Library.CreateEntryDetail(EntryNo, EntryNo);
+        end;
+        Library.CreateEntry(451, 'I2', true);
+        Library.CreateEntryDetail(451, 451);
+        ReproKit := CreateKit('T1', TestHeader, 0, true, false);
+
+        Library.CollectKit(ReproKit, TempReproKitRecord);
+
+        TempReproKitRecord.SetRange("Table ID", Database::"Repro Test Entry");
+        Assert.AreEqual(450, TempReproKitRecord.Count(), 'Wrong number of entries.');
+        TempReproKitRecord.SetRange("Table ID", Database::"Repro Test Entry Detail");
+        Assert.AreEqual(450, TempReproKitRecord.Count(), 'Wrong number of details.');
+    end;
+
+    [Test]
+    procedure LinesBeyondTheStepLimitAreNoted()
+    var
+        TestHeader: Record "Repro Test Header";
+        TestLine: Record "Repro Test Line";
+        UsedEntry: Record "Repro Test Entry";
+        LateEntry: Record "Repro Test Entry";
+        ReproKit: Record "Repro Kit";
+        ReproKitTable: Record "Repro Kit Table";
+        TempReproKitRecord: Record "Repro Kit Record" temporary;
+        LineNo: Integer;
+    begin
+        // The lines are a small table. Only the first 1,000 lines of the header are checked, the item of line 1,001 is not seen.
+        Initialize(0, 0);
+        TestHeader := Library.CreateHeader('H1');
+        Library.CreateItem('I1', '');
+        Library.CreateItem('I2', '');
+        for LineNo := 1 to 1000 do
+            Library.CreateLine('H1', LineNo, TestLine.Type::Item, 'I1');
+        Library.CreateLine('H1', 1001, TestLine.Type::Item, 'I2');
+        UsedEntry := Library.CreateEntry(1, 'I1', true);
+        LateEntry := Library.CreateEntry(2, 'I2', true);
+        ReproKit := CreateKit('T1', TestHeader, 1100, true, false);
+
+        Library.CollectKit(ReproKit, TempReproKitRecord);
+
+        Assert.IsTrue(Library.InKit(TempReproKitRecord, UsedEntry), 'The entry of an item on the first lines is missing.');
+        Assert.IsFalse(Library.InKit(TempReproKitRecord, LateEntry), 'A line behind the limit was checked.');
+        Assert.IsTrue(ReproKitTable.Get('T1', Database::"Repro Test Line"), 'The table line of the lines is missing.');
+        Assert.IsTrue(ReproKitTable.Truncated, 'The table line does not show that lines were left out.');
+        Assert.IsTrue(ReproKitTable."Skip Reason".Contains('were checked for the entry packs'), 'The table line has no note.');
+    end;
+
+    [Test]
     [TransactionModel(TransactionModel::AutoCommit)]
     procedure EntriesArriveInTheNewCompany()
     var
@@ -409,17 +498,8 @@ codeunit 98626 "Repro Entry Pack Test"
     end;
 
     local procedure Cleanup()
-    var
-        Company: Record Company;
-        ReproKit: Record "Repro Kit";
-        ReproKitTable: Record "Repro Kit Table";
     begin
-        Company.SetFilter(Name, 'REPRO-TEST*');
-        Company.DeleteAll(false);
-        ReproKit.SetFilter("Code", 'TEST*');
-        ReproKit.DeleteAll(false);
-        ReproKitTable.SetFilter("Kit Code", 'TEST*');
-        ReproKitTable.DeleteAll(false);
+        Library.RemoveTestKit('TEST-PACK');
         Library.ClearData();
         Commit();
     end;

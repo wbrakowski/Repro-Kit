@@ -247,7 +247,7 @@ page 98512 "Repro Kit Card"
         DeleteCompanyQst: Label 'Delete the company %1 with all its data?', Comment = '%1=company name';
         DeleteCompanyAgainQst: Label 'The company %1 and all its data will be lost. Do you really want to delete it?', Comment = '%1=company name';
         NoListPageErr: Label 'There is no list page for the table %1.', Comment = '%1=table caption';
-        RealDataQst: Label 'The kit file will then contain the real names, addresses, e-mail addresses, phone numbers and bank data of this environment. Only do this when the data may leave the environment. Do you want to switch the anonymization off for this kit?';
+        RealDataQst: Label 'The kit file will then contain the real names, addresses, e-mail addresses, phone numbers, bank data and user names of this environment. Only do this when the data may leave the environment. Do you want to switch the anonymization off for this kit?';
 
     trigger OnAfterGetCurrRecord()
     begin

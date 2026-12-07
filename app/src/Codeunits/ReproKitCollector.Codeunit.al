@@ -29,6 +29,7 @@ codeunit 98506 "Repro Kit Collector"
         WorkerStoppedTxt: Label 'The session that read this table stopped. The table is skipped.';
         SessionErr: Label 'The tables of the company could not be counted in a session of their own.';
         ManyDimensionSetsTxt: Label 'More than %1 rows. All of them are taken so that dimension set ids stay valid.', Comment = '%1=number of rows';
+        DetailsNotCheckedTxt: Label 'A record has more than %1 records in this table. Only the first %1 were checked for the entry packs, so records used by the others can have no entries.', Comment = '%1=number of records';
         ProgressTxt: Label 'Reading the tables of the company...\Tables read: #1#####\Tables in total: #2#####\Current table: #3#####', Locked = true;
         FollowingTxt: Label 'Collecting the records the kit needs...\Records processed: #1#######\Records in the kit: #2#######', Locked = true;
         RelationStepLimit: Integer;
@@ -623,8 +624,6 @@ codeunit 98506 "Repro Kit Collector"
     local procedure NoteRecordsUsedByDetails(ParentRef: RecordRef; ChildTableID: Integer; ChildFieldNo: Integer; ParentFieldNo: Integer)
     var
         ChildRef: RecordRef;
-        RelatedTableID: Integer;
-        RelatedFieldNo: Integer;
         Examined: Integer;
     begin
         if not EntryPacks.IsActive() then
@@ -635,14 +634,36 @@ codeunit 98506 "Repro Kit Collector"
             exit;
         repeat
             Examined += 1;
-            if Examined > RelationStepLimit then
+            if Examined > RelationStepLimit then begin
+                NoteDetailsNotChecked(ChildTableID);
                 exit;
-            if Reader.GetActiveRelation(ChildRef, ChildFieldNo, RelatedTableID, RelatedFieldNo) then
-                if RelatedTableID = ParentRef.Number() then
-                    NoteReferencedRecords(ChildRef);
+            end;
+            if IsChildOf(ChildRef, ChildFieldNo, ParentRef.Number()) then
+                NoteReferencedRecords(ChildRef);
         until ChildRef.Next() = 0;
     end;
 
+    local procedure IsChildOf(ChildRef: RecordRef; ChildFieldNo: Integer; ParentTableID: Integer): Boolean
+    var
+        RelatedTableID: Integer;
+        RelatedFieldNo: Integer;
+    begin
+        if not Reader.GetActiveRelation(ChildRef, ChildFieldNo, RelatedTableID, RelatedFieldNo) then
+            exit(false);
+        exit(RelatedTableID = ParentTableID);
+    end;
+
+    local procedure NoteDetailsNotChecked(TableID: Integer)
+    begin
+        if not TempTableLine.Get(KitCode, TableID) then
+            exit;
+        TempTableLine.Truncated := true;
+        if TempTableLine."Skip Reason" = '' then
+            TempTableLine."Skip Reason" := CopyStr(StrSubstNo(DetailsNotCheckedTxt, RelationStepLimit), 1, MaxStrLen(TempTableLine."Skip Reason"));
+        TempTableLine.Modify(false);
+    end;
+
+    // Only a record of an anchor table can get entries, so the others are not read.
     local procedure NoteReferencedRecords(SourceRef: RecordRef)
     var
         TargetRef: RecordRef;
@@ -651,8 +672,19 @@ codeunit 98506 "Repro Kit Collector"
     begin
         Reader.GetReferenceFields(SourceRef.Number(), FieldNos);
         foreach FieldNo in FieldNos do
-            if Reader.FindRelatedRecord(SourceRef, FieldNo, TargetRef) then
-                EntryPacks.NoteUsedRecord(TargetRef);
+            if PointsToAnchorTable(SourceRef, FieldNo) then
+                if Reader.FindRelatedRecord(SourceRef, FieldNo, TargetRef) then
+                    EntryPacks.NoteUsedRecord(TargetRef);
+    end;
+
+    local procedure PointsToAnchorTable(SourceRef: RecordRef; FieldNo: Integer): Boolean
+    var
+        RelatedTableID: Integer;
+        RelatedFieldNo: Integer;
+    begin
+        if not Reader.GetActiveRelation(SourceRef, FieldNo, RelatedTableID, RelatedFieldNo) then
+            exit(false);
+        exit(EntryPacks.IsAnchorTable(RelatedTableID));
     end;
 
     local procedure AddEntryPacks()
@@ -687,7 +719,7 @@ codeunit 98506 "Repro Kit Collector"
             TempTableLine.Truncated := true;
         if TempTableLine."Skip Reason" = '' then
             TempTableLine."Skip Reason" := TempPackLine."Skip Reason";
-        TempTableLine.Modify();
+        TempTableLine.Modify(false);
     end;
 
     local procedure TakeChildren(ParentTableID: Integer; var ChildRef: RecordRef; ChildFieldNo: Integer)

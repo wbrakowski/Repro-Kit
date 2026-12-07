@@ -35,6 +35,7 @@ permissionset 98514 "Repro Kit"
         tabledata "Repro Kit Personal Field" = RIMD,
         codeunit "Repro Kit Anonymizer" = X,
         codeunit "Repro Kit Field Classifier" = X,
+        codeunit "Repro Kit Install" = X,
         codeunit "Repro Kit Upgrade" = X,
         page "Repro Kit Personal Fields" = X,
         table "Repro Kit Pack Table" = X,

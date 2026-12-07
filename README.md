@@ -18,20 +18,20 @@ The environments do not have to match. Another Business Central version, another
 
 ## Installation
 
-The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.2.0.0.app` (Business Central 29.0 or later).
+The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.2.1.0.app` (Business Central 29.0 or later).
 
-- Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file. This also upgrades an installed version 0.1.0.0.
+- Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file. This also upgrades an installed older version.
 - On-premises with PowerShell:
 
 ```powershell
-Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.2.0.0.app" -SkipVerification
-Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.0.0
-Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.0.0
+Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.2.1.0.app" -SkipVerification
+Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.1.0
+Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.1.0
 ```
 
-When version 0.1.0.0 is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.0.0` instead of `Install-NAVApp`. The kits you have stay, and **Anonymize on Export** is switched on for them.
+When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.1.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0, it stays the way you set it.
 
-Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect and preview only, no companies).
+Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect, preview and export, no companies, no changes to the rules for personal fields).
 
 Install it in every environment that takes part: where the error occurs and where you want to reproduce it. To build it yourself, open `Repro-Kit.code-workspace` in VS Code with the AL Language extension. The app in `test` is only needed for development.
 
@@ -78,7 +78,7 @@ The packs do not copy G/L entries, VAT entries, bank entries or posted documents
 
 ![Import from File in the kit list](docs/images/03-import-menu.png)
 
-3. Repro Kit checks the file against the target environment before anything is written. Everything that differs is a warning: another Business Central version or country, apps that are missing or have another version, tables and fields that do not exist here or have another type, a file that is not anonymized. The affected parts are skipped and counted. Only a kit code that is already in use with a company blocks the import.
+3. Repro Kit checks the file against the target environment before anything is written. Everything that differs is a warning: another Business Central version or country, apps that are missing or have another version, tables and fields that do not exist here or have another type, a file that is not anonymized, an anonymized file in which a keep rule left real values. The affected parts are skipped and counted. Only a kit code that is already in use with a company blocks the import.
 
 ![The import check. Here the kit exists in the register without a company, so its entry is replaced](docs/images/04-import-check.png)
 
@@ -96,7 +96,7 @@ An imported kit has no data in the environment itself, only in the file. Collect
 
 ### What the kit file contains
 
-A zip file with `manifest.json` and one JSON file per table. The manifest records the Business Central version, the country, the installed apps with versions, the root record, whether the file is anonymized, the entry packs and, per table, the fields, the replaced fields and the number of records. BLOB fields are stored as Base64. Media and record ID fields are not exported.
+A zip file with `manifest.json` and one JSON file per table. The manifest records the Business Central version, the country, the installed apps with versions, the root record, whether the file is anonymized, the entry packs and, per table, the fields, the replaced fields, the fields a keep rule left as they are and the number of records. BLOB fields are stored as Base64. Media and record ID fields are not exported. An anonymized file leaves out the description of the kit, the root filter and the user who created it, and names the source company by its replacement.
 
 ## Known limits
 
@@ -106,6 +106,7 @@ A zip file with `manifest.json` and one JSON file per table. The manifest record
 - Not copied: users, permissions, secrets in isolated storage, tables without company scope, media.
 - Ledgers are only copied through the two entry packs. G/L entries, VAT entries, bank entries, registers, posted documents, reservation and item tracking entries are never copied. With a pack the sub ledger does not match the general ledger, cost adjustment and posting inventory cost to G/L are not meaningful, and statistics beyond quantity, cost, balance and open items are wrong.
 - An item, customer or vendor only gets entries when the kit uses it. When the document lines are a small table and the items are not, the items of the lines are not in the kit and get no entries.
+- The entries of a pack are not starting points for the relation rule. A location, variant or currency that only an entry points to is in the kit when its table is small, otherwise it is missing in the new company.
 - Apps missing in the target lose their tables, fields and logic. The import check lists them. If the error depends on such an app, install it in the target first.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
 - Anonymization only covers the kit file and only the fields it recognizes, see [Personal data](#personal-data). Setups with live addresses (interfaces, mail) are copied as they are, nothing is neutralized yet.
@@ -116,18 +117,23 @@ The full list is in [docs/concept.md](docs/concept.md).
 
 A kit contains real records. When the kit file is written, personal data is replaced, unless you switch **Anonymize on Export** off on the kit card.
 
-**What is replaced:** names, addresses, e-mail addresses, phone and fax numbers, bank account numbers and IBANs, registration and other identity numbers. The fields are recognized by their name, so tables of other apps are covered as well. The same value gets the same replacement in every table of the file: a customer name on the customer, on the order and on a ledger entry is still the same text, so the records fit together. The replacement cannot be traced back, and the next file uses other replacements. Length and shape stay (an IBAN keeps its letters and its length, an e-mail address ends with `@example.com`), because errors often depend on them.
+**What is replaced:** names, street addresses, e-mail addresses, phone and fax numbers, bank account numbers and IBANs, registration and other identity numbers, user names. The fields are recognized by their name, so tables of other apps are covered as well. The same value gets the same replacement in every table of the file: a customer name on the customer, on the order and on a ledger entry is still the same text, so the records fit together. The replacement cannot be traced back, and the next file uses other replacements. Length and shape stay (an IBAN keeps its country and its length, a phone or identity number keeps its digits as digits and its letters as letters, an e-mail address ends with `@example.com`), because errors often depend on them.
+
+**User names** are the one case where a key changes. A field counts as a user name when it points to the user table or to a field that holds a user name, or when its name says so ("User ID"). The user id on a ledger entry, the key of the user setup and every field that points to that key get the same replacement, so the user setup of a document is still found in the new company. Because these fields only fit together when all of them are replaced, a keep rule is not possible for a user name in a key or in a reference to one.
+
+**BLOB fields are left empty.** Their content cannot be checked, and a note or a work description can hold anything. When the error depends on a BLOB, keep it with a rule.
 
 **What is not replaced:**
 
-- Numbers and codes that identify a record: customer number, vendor number, user id, document number.
-- Post code, city and country.
-- Free text: descriptions, comments, work descriptions, text in BLOB fields. A company name inside a description stays.
-- Names in fields the rules do not recognize, for example a plain "Name" in a table that has no address, e-mail, phone or bank field, or a field whose name does not say what it holds.
+- Numbers and codes that identify a record: customer number, vendor number, document number.
+- Post code, city, county and country. Tax and shipping logic can depend on them.
+- Free text in text fields: descriptions and comments. A company name inside a description stays. The descriptions of customer, vendor and G/L entries are replaced, because they usually carry the name of the customer or vendor.
+- The code of the kit. The description of the kit and its root filter are left out of an anonymized file, the name of the source company is replaced.
+- Names in fields the rules do not recognize, for example a plain "Name" in a table that has no address, e-mail, phone or bank field, or a field whose name does not say what it holds. The rules read English field names.
 - Dates, amounts, quantities and everything else that is not text.
 - A company created with **Create Company** in the same environment. It is an exact copy, the data does not leave the environment.
 
-**Check before you send.** The action **Personal Fields** on the kit card lists the fields that are replaced in the tables of the kit. **Show All Fields** shows the other text fields. **Replace** adds a field that was missed, **Keep** leaves the real values of a field in the file when the error depends on them. Both decisions hold for all kits of the environment.
+**Check before you send.** The action **Personal Fields** on the kit card lists the fields that are replaced in the tables of the kit. **Show All Fields** shows the other text fields. **Replace** adds a field that was missed, **Keep** leaves the real values of a field in the file when the error depends on them. Both decisions hold for all kits of the environment, also for kits of other users. A file with kept fields still says anonymized, so the kept fields are not hidden: the export tells you how many there are, the manifest names them per table, and the import check in the target environment warns about them. Changing the rules needs the permission set **Repro Kit**. With **Repro Kit - Collect** the page shows the rules without the two actions.
 
 ![The page Repro Kit Personal Fields with the fields that are replaced](docs/images/10-personal-fields.png)
 
@@ -137,7 +143,7 @@ Beyond that:
 - A test or QA environment is not harmless by itself. If it was copied from production, it holds the same personal data as production.
 - Only take a kit out of an environment when the owner of the data allows it. If you work for a customer, your contract has to cover copying the data to your machine.
 - Send and store the file with care. Delete the file and the repro company when the error is found.
-- The import check warns when a file is not anonymized, and the kit list shows it.
+- The import check warns when a file is not anonymized or keeps real values in single fields, and the kit list shows it.
 - The safest source is still an environment with demo data or a sandbox that was anonymized first, for example with the [Record-Deletion-Tool](https://github.com/wbrakowski/Record-Deletion-Tool).
 
 The anonymization lowers the risk, it does not make a file safe to publish. This section is a hint from a developer, not legal advice.
@@ -159,7 +165,7 @@ The anonymization lowers the risk, it does not make a file safe to publish. This
 
 ## Repository layout
 
-- `Waldemar Brakowski_Repro Kit_0.2.0.0.app`: the compiled app
+- `Waldemar Brakowski_Repro Kit_0.2.1.0.app`: the compiled app
 - `app/`: the extension
 - `test/`: automated tests (AL Test Toolkit)
 - `docs/`: concept and the screenshots used here

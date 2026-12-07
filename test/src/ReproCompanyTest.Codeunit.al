@@ -155,14 +155,11 @@ codeunit 98612 "Repro Company Test"
     end;
 
     local procedure Cleanup()
-    var
-        Company: Record Company;
-        ReproKit: Record "Repro Kit";
     begin
-        Company.SetFilter(Name, 'REPRO-TEST*');
-        Company.DeleteAll(false);
-        ReproKit.SetFilter("Code", 'TEST*');
-        ReproKit.DeleteAll(false);
+        Library.RemoveTestKit('TEST-NOREG');
+        Library.RemoveTestKit('TEST-ID');
+        Library.RemoveTestKit('TEST-MARKER');
+        Library.RemoveTestKit('TEST-INT');
         Library.ClearData();
         Commit();
     end;

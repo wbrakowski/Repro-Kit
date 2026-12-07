@@ -26,7 +26,7 @@ table 98540 "Repro Kit Personal Field"
         field(4; "Field Name"; Text[100])
         {
             Caption = 'Field Name';
-            ToolTip = 'Specifies the name of the field. Personal fields are recognized by this name.';
+            ToolTip = 'Specifies the name of the field. Personal fields are recognized by this name, user names also by the table the field points to.';
         }
         field(5; "Field Caption"; Text[100])
         {
@@ -36,7 +36,7 @@ table 98540 "Repro Kit Personal Field"
         field(6; Category; Enum "Repro Kit Field Category")
         {
             Caption = 'Category';
-            ToolTip = 'Specifies why the field counts as personal data. Rule means that a rule asks for the field to be replaced.';
+            ToolTip = 'Specifies why the field counts as personal data. Rule means that a rule asks for the field to be replaced. BLOB means that the content cannot be checked, so the field is left empty.';
         }
         field(7; Action; Enum "Repro Kit Field Action")
         {

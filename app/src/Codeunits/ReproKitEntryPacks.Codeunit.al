@@ -11,25 +11,34 @@ using Microsoft.Warehouse.Ledger;
 
 codeunit 98547 "Repro Kit Entry Packs"
 {
+    Access = Internal;
+
     var
         TempPackTable: Record "Repro Kit Pack Table" temporary;
         TempAnchor: Record "Repro Kit Record" temporary;
         AnchorTables: List of [Integer];
         FilledPacks: List of [Integer];
+        TooManyCount: Dictionary of [Integer, Integer];
+        TooManyFirst: Dictionary of [Integer, Text];
         AnchorLimit: Integer;
         MaxRecords: Integer;
         Remaining: Integer;
         KitFull: Boolean;
+        AnchorTok: Label '%1 %2', Locked = true;
         TooManyTxt: Label '%1 %2 has more than %3 records in this table and gets no entries.', Comment = '%1=caption of the anchor table, %2=number of the anchor record, %3=limit';
+        TooManyMoreTxt: Label '%1 and %2 more have more than %3 records in this table and get no entries.', Comment = '%1=caption and number of the first anchor record, %2=number of further anchor records, %3=limit';
+        PackLeftOutTxt: Label 'The pack %1 is left out because one of its tables cannot be read.', Comment = '%1=name of the entry pack';
 
     procedure Initialize(IncludeInventory: Boolean; IncludeOpenEntries: Boolean)
     begin
         TempPackTable.Reset();
-        TempPackTable.DeleteAll();
+        TempPackTable.DeleteAll(false);
         TempAnchor.Reset();
-        TempAnchor.DeleteAll();
+        TempAnchor.DeleteAll(false);
         Clear(AnchorTables);
         Clear(FilledPacks);
+        Clear(TooManyCount);
+        Clear(TooManyFirst);
         AnchorLimit := 10000;
         MaxRecords := 0;
         KitFull := false;
@@ -48,6 +57,11 @@ codeunit 98547 "Repro Kit Entry Packs"
         exit(AnchorTables.Count() > 0);
     end;
 
+    procedure IsAnchorTable(TableID: Integer): Boolean
+    begin
+        exit(AnchorTables.Contains(TableID));
+    end;
+
     // A record of a small table is in the kit anyway. It only gets entries when the kit points to it.
     procedure NoteUsedRecord(RecRef: RecordRef)
     begin
@@ -63,6 +77,8 @@ codeunit 98547 "Repro Kit Entry Packs"
         RemoveUnreadablePacks(TempLine);
         NoteUsedKitRecords(TempKitRecord);
         Remaining := Capacity;
+        if Remaining < 0 then
+            Remaining := 0;
         if (MaxRecords > 0) and (MaxRecords < Remaining) then
             Remaining := MaxRecords;
         TempAnchor.Reset();
@@ -108,7 +124,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         TempTable."Link Field No." := LinkFieldNo;
         TempTable."Parent Table ID" := ParentTableID;
         TempTable."Open Field No." := OpenFieldNo;
-        TempTable.Insert();
+        TempTable.Insert(false);
     end;
 
     procedure AddLastRecordTable(var TempTable: Record "Repro Kit Pack Table" temporary; Pack: Enum "Repro Kit Entry Pack"; TableID: Integer)
@@ -117,7 +133,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         TempTable.Pack := Pack;
         TempTable."Table ID" := TableID;
         TempTable."Last Record Only" := true;
-        TempTable.Insert();
+        TempTable.Insert(false);
     end;
 
     // The test app replaces the standard tables by its own ones and lowers the limits.
@@ -141,13 +157,29 @@ codeunit 98547 "Repro Kit Entry Packs"
                 if not RecRef.ReadPermission() then begin
                     GetLine(TempPackTable."Table ID", TempLine);
                     TempLine.Reason := TempLine.Reason::Skipped;
-                    TempLine.Modify();
+                    TempLine.Modify(false);
                     if not Packs.Contains(TempPackTable.Pack.AsInteger()) then
                         Packs.Add(TempPackTable.Pack.AsInteger());
                 end;
             until TempPackTable.Next() = 0;
-        foreach PackNo in Packs do
+        foreach PackNo in Packs do begin
+            NotePackLeftOut(Enum::"Repro Kit Entry Pack".FromInteger(PackNo), TempLine);
             RemovePack(Enum::"Repro Kit Entry Pack".FromInteger(PackNo), false);
+        end;
+    end;
+
+    // The readable tables of the pack say why they have no entries.
+    local procedure NotePackLeftOut(Pack: Enum "Repro Kit Entry Pack"; var TempLine: Record "Repro Kit Table" temporary)
+    begin
+        TempPackTable.Reset();
+        TempPackTable.SetRange(Pack, Pack);
+        if TempPackTable.FindSet() then
+            repeat
+                GetLine(TempPackTable."Table ID", TempLine);
+                if TempLine.Reason <> TempLine.Reason::Skipped then
+                    SetNote(TempPackTable."Table ID", StrSubstNo(PackLeftOutTxt, Pack), TempLine);
+            until TempPackTable.Next() = 0;
+        TempPackTable.Reset();
     end;
 
     local procedure RemovePack(Pack: Enum "Repro Kit Entry Pack"; Included: Boolean)
@@ -156,7 +188,7 @@ codeunit 98547 "Repro Kit Entry Packs"
             exit;
         TempPackTable.Reset();
         TempPackTable.SetRange(Pack, Pack);
-        TempPackTable.DeleteAll();
+        TempPackTable.DeleteAll(false);
         TempPackTable.Reset();
     end;
 
@@ -179,7 +211,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         TempAnchor.Init();
         TempAnchor."Table ID" := TableID;
         TempAnchor."Record System Id" := SystemId;
-        TempAnchor.Insert();
+        TempAnchor.Insert(false);
     end;
 
     // Records taken as root, reference or detail are used by the kit. Records of small tables are not, they are all there.
@@ -232,45 +264,61 @@ codeunit 98547 "Repro Kit Entry Packs"
         end;
         TooManyTableID := ReadPack(Pack, AnchorRef, TempBuffer);
         if TooManyTableID <> 0 then begin
-            SetNote(TooManyTableID, StrSubstNo(TooManyTxt, AnchorRef.Caption(), GetKeyValue(AnchorRef), AnchorLimit), TempLine);
+            NoteTooMany(TooManyTableID, AnchorRef, TempLine);
             exit;
         end;
+        if TempBuffer.IsEmpty() then
+            exit;
         if TempBuffer.Count() > Remaining then begin
             KitFull := true;
             MarkTruncated(Pack, AnchorRef.Number(), TempLine);
             exit;
         end;
-        if TempBuffer.IsEmpty() then
-            exit;
+        TakeBuffer(Pack, TempBuffer, TempResult);
+    end;
+
+    local procedure TakeBuffer(Pack: Enum "Repro Kit Entry Pack"; var TempBuffer: Record "Repro Kit Record" temporary; var TempResult: Record "Repro Kit Record" temporary)
+    begin
         Remaining -= TempBuffer.Count();
         if not FilledPacks.Contains(Pack.AsInteger()) then
             FilledPacks.Add(Pack.AsInteger());
-        TempBuffer.FindSet();
-        repeat
-            AddToBuffer(TempResult, TempBuffer."Table ID", TempBuffer."Record System Id");
-        until TempBuffer.Next() = 0;
+        if TempBuffer.FindSet() then
+            repeat
+                AddToBuffer(TempResult, TempBuffer."Table ID", TempBuffer."Record System Id");
+            until TempBuffer.Next() = 0;
     end;
 
     // Returns the table that has more records than allowed for this anchor record, or 0.
     local procedure ReadPack(Pack: Enum "Repro Kit Entry Pack"; AnchorRef: RecordRef; var TempBuffer: Record "Repro Kit Record" temporary): Integer
     var
         TableIds: List of [Integer];
-        ChildIds: List of [Integer];
+        EntryKeys: List of [Text];
         TableID: Integer;
-        ChildID: Integer;
+        TooManyTableID: Integer;
     begin
         GetPackTableIds(Pack, AnchorRef.Number(), 0, TableIds);
-        foreach TableID in TableIds do begin
-            TempPackTable.Get(Pack, TableID);
-            if not ReadEntries(TempPackTable, AnchorRef, TempBuffer) then
-                exit(TableID);
-            GetPackTableIds(Pack, AnchorRef.Number(), TableID, ChildIds);
-            foreach ChildID in ChildIds do begin
-                TempPackTable.Get(Pack, ChildID);
-                if not ReadChildren(TempPackTable, TempBuffer) then
-                    exit(ChildID);
+        foreach TableID in TableIds do
+            if TempPackTable.Get(Pack, TableID) then begin
+                Clear(EntryKeys);
+                if not ReadEntries(TempPackTable, AnchorRef, TempBuffer, EntryKeys) then
+                    exit(TableID);
+                TooManyTableID := ReadChildTables(Pack, AnchorRef.Number(), TableID, EntryKeys, TempBuffer);
+                if TooManyTableID <> 0 then
+                    exit(TooManyTableID);
             end;
-        end;
+        exit(0);
+    end;
+
+    local procedure ReadChildTables(Pack: Enum "Repro Kit Entry Pack"; AnchorTableID: Integer; ParentTableID: Integer; ParentKeys: List of [Text]; var TempBuffer: Record "Repro Kit Record" temporary): Integer
+    var
+        ChildIds: List of [Integer];
+        ChildID: Integer;
+    begin
+        GetPackTableIds(Pack, AnchorTableID, ParentTableID, ChildIds);
+        foreach ChildID in ChildIds do
+            if TempPackTable.Get(Pack, ChildID) then
+                if not ReadChildren(TempPackTable, ParentKeys, TempBuffer) then
+                    exit(ChildID);
         exit(0);
     end;
 
@@ -288,7 +336,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         TempPackTable.Reset();
     end;
 
-    local procedure ReadEntries(PackTable: Record "Repro Kit Pack Table"; AnchorRef: RecordRef; var TempBuffer: Record "Repro Kit Record" temporary): Boolean
+    local procedure ReadEntries(PackTable: Record "Repro Kit Pack Table"; AnchorRef: RecordRef; var TempBuffer: Record "Repro Kit Record" temporary; var EntryKeys: List of [Text]): Boolean
     var
         EntryRef: RecordRef;
         KeyRef: KeyRef;
@@ -299,45 +347,43 @@ codeunit 98547 "Repro Kit Entry Packs"
         EntryRef.Field(PackTable."Link Field No.").SetRange(KeyRef.FieldIndex(1).Value());
         if PackTable."Open Field No." <> 0 then
             EntryRef.Field(PackTable."Open Field No.").SetRange(true);
-        exit(AddEntries(EntryRef, TempBuffer, Records));
+        exit(AddEntries(EntryRef, TempBuffer, Records, EntryKeys));
     end;
 
-    local procedure ReadChildren(PackTable: Record "Repro Kit Pack Table"; var TempBuffer: Record "Repro Kit Record" temporary): Boolean
+    // The link to a parent entry is its entry number. The children of many entries are read in blocks,
+    // one query per entry would be thousands of them.
+    local procedure ReadChildren(PackTable: Record "Repro Kit Pack Table"; ParentKeys: List of [Text]; var TempBuffer: Record "Repro Kit Record" temporary): Boolean
     var
-        ParentRef: RecordRef;
         ChildRef: RecordRef;
-        KeyRef: KeyRef;
-        ParentIds: List of [Guid];
-        ParentId: Guid;
+        LinkRef: FieldRef;
+        ChildKeys: List of [Text];
+        KeyFilter: Text;
+        Index: Integer;
         Records: Integer;
     begin
         ChildRef.Open(PackTable."Table ID");
-        TempBuffer.SetRange("Table ID", PackTable."Parent Table ID");
-        if TempBuffer.FindSet() then
-            repeat
-                ParentIds.Add(TempBuffer."Record System Id");
-            until TempBuffer.Next() = 0;
-        TempBuffer.SetRange("Table ID");
-        ParentRef.Open(PackTable."Parent Table ID");
-        KeyRef := ParentRef.KeyIndex(1);
-        ParentRef.SetLoadFields(KeyRef.FieldIndex(1).Number());
-        foreach ParentId in ParentIds do
-            if ParentRef.GetBySystemId(ParentId) then begin
-                KeyRef := ParentRef.KeyIndex(1);
-                ChildRef.Field(PackTable."Link Field No.").SetRange(KeyRef.FieldIndex(1).Value());
-                if not AddEntries(ChildRef, TempBuffer, Records) then
+        LinkRef := ChildRef.Field(PackTable."Link Field No.");
+        for Index := 1 to ParentKeys.Count() do begin
+            KeyFilter += '|' + ParentKeys.Get(Index);
+            if (Index mod 200 = 0) or (Index = ParentKeys.Count()) then begin
+                LinkRef.SetFilter(DelStr(KeyFilter, 1, 1));
+                if not AddEntries(ChildRef, TempBuffer, Records, ChildKeys) then
                     exit(false);
+                KeyFilter := '';
             end;
+        end;
         exit(true);
     end;
 
-    local procedure AddEntries(var EntryRef: RecordRef; var TempBuffer: Record "Repro Kit Record" temporary; var Records: Integer): Boolean
+    local procedure AddEntries(var EntryRef: RecordRef; var TempBuffer: Record "Repro Kit Record" temporary; var Records: Integer; var EntryKeys: List of [Text]): Boolean
     var
         KeyRef: KeyRef;
+        KeyFieldNo: Integer;
     begin
         EntryRef.ReadIsolation(IsolationLevel::ReadUncommitted);
         KeyRef := EntryRef.KeyIndex(1);
-        EntryRef.SetLoadFields(KeyRef.FieldIndex(1).Number());
+        KeyFieldNo := KeyRef.FieldIndex(1).Number();
+        EntryRef.SetLoadFields(KeyFieldNo);
         if not EntryRef.FindSet() then
             exit(true);
         repeat
@@ -345,6 +391,7 @@ codeunit 98547 "Repro Kit Entry Packs"
             if Records > AnchorLimit then
                 exit(false);
             AddToBuffer(TempBuffer, EntryRef.Number(), EntryRef.Field(EntryRef.SystemIdNo()).Value());
+            EntryKeys.Add(Format(EntryRef.Field(KeyFieldNo).Value(), 0, 9));
         until EntryRef.Next() = 0;
         exit(true);
     end;
@@ -381,7 +428,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         TempBuffer."Record System Id" := SystemId;
         TempBuffer.Reason := TempBuffer.Reason::"Entry Pack";
         TempBuffer.Processed := true;
-        TempBuffer.Insert();
+        TempBuffer.Insert(false);
     end;
 
     local procedure MarkTruncated(Pack: Enum "Repro Kit Entry Pack"; AnchorTableID: Integer; var TempLine: Record "Repro Kit Table" temporary)
@@ -393,8 +440,30 @@ codeunit 98547 "Repro Kit Entry Packs"
         foreach TableID in TableIds do begin
             GetLine(TableID, TempLine);
             TempLine.Truncated := true;
-            TempLine.Modify();
+            TempLine.Modify(false);
         end;
+    end;
+
+    // The note names the first record above the limit and counts the others.
+    local procedure NoteTooMany(TableID: Integer; AnchorRef: RecordRef; var TempLine: Record "Repro Kit Table" temporary)
+    var
+        FirstAnchor: Text;
+        Anchors: Integer;
+    begin
+        if TooManyCount.Get(TableID, Anchors) then;
+        Anchors += 1;
+        TooManyCount.Set(TableID, Anchors);
+        if Anchors = 1 then begin
+            TooManyFirst.Set(TableID, StrSubstNo(AnchorTok, AnchorRef.Caption(), GetKeyValue(AnchorRef)));
+            SetNote(TableID, StrSubstNo(TooManyTxt, AnchorRef.Caption(), GetKeyValue(AnchorRef), AnchorLimit), TempLine);
+            exit;
+        end;
+        FirstAnchor := TooManyFirst.Get(TableID);
+        GetLine(TableID, TempLine);
+        if not TempLine."Skip Reason".StartsWith(FirstAnchor) then
+            exit;
+        TempLine."Skip Reason" := CopyStr(StrSubstNo(TooManyMoreTxt, FirstAnchor, Anchors - 1, AnchorLimit), 1, MaxStrLen(TempLine."Skip Reason"));
+        TempLine.Modify(false);
     end;
 
     local procedure SetNote(TableID: Integer; Note: Text; var TempLine: Record "Repro Kit Table" temporary)
@@ -403,7 +472,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         if TempLine."Skip Reason" <> '' then
             exit;
         TempLine."Skip Reason" := CopyStr(Note, 1, MaxStrLen(TempLine."Skip Reason"));
-        TempLine.Modify();
+        TempLine.Modify(false);
     end;
 
     local procedure GetLine(TableID: Integer; var TempLine: Record "Repro Kit Table" temporary)
@@ -414,7 +483,7 @@ codeunit 98547 "Repro Kit Entry Packs"
         TempLine."Kit Code" := '';
         TempLine."Table ID" := TableID;
         TempLine.Reason := TempLine.Reason::"Entry Pack";
-        TempLine.Insert();
+        TempLine.Insert(false);
     end;
 
     local procedure GetKeyValue(AnchorRef: RecordRef): Text
