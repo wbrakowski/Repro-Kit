@@ -33,6 +33,7 @@ codeunit 98621 "Repro Anonymizer Test"
 
         AssertCategory(TempPersonalField, TestPerson.FieldNo(Name), TempPersonalField.Category::Name);
         AssertCategory(TempPersonalField, TestPerson.FieldNo("Search Name"), TempPersonalField.Category::Name);
+        AssertCategory(TempPersonalField, TestPerson.FieldNo("VAT Representative"), TempPersonalField.Category::Name);
         AssertCategory(TempPersonalField, TestPerson.FieldNo(Address), TempPersonalField.Category::Address);
         AssertCategory(TempPersonalField, TestPerson.FieldNo("E-Mail"), TempPersonalField.Category::"E-Mail");
         AssertCategory(TempPersonalField, TestPerson.FieldNo("ABC E-MailXYZ"), TempPersonalField.Category::"E-Mail");

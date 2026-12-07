@@ -13,7 +13,7 @@ codeunit 98542 "Repro Kit Field Classifier"
         BankWordsTok: Label 'iban,bankaccountno,bankbranchno,giro', Locked = true;
         IdentityWordsTok: Label 'registrationno,registrationnumber,socialsecurityno,taxid', Locked = true;
         AddressWordsTok: Label 'address', Locked = true;
-        NameWordsTok: Label 'name,contact', Locked = true;
+        NameWordsTok: Label 'name,contact,representative', Locked = true;
         PartyWordsTok: Label 'customer,vendor,contact,employee,person,user,billto,sellto,shipto,payto,buyfrom', Locked = true;
         ReferenceEndingsTok: Label 'no,code,id,type', Locked = true;
         TechnicalWordsTok: Label 'filename,folder,workspace,package,layout,template', Locked = true;
