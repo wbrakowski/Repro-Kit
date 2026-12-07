@@ -72,7 +72,7 @@ codeunit 98635 "Repro Permission Test"
 
     [Test]
     [HandlerFunctions('PersonalFieldsHandler')]
-    procedure CollectSetOpensThePersonalFieldsWithoutKeepAndReplace()
+    procedure CollectSetOpensThePersonalFieldsWithKeepAndReplaceDisabled()
     begin
         RulesCanBeChanged := false;
         OpenPersonalFields('Repro Kit - Collect');
@@ -80,7 +80,7 @@ codeunit 98635 "Repro Permission Test"
 
     [Test]
     [HandlerFunctions('PersonalFieldsHandler')]
-    procedure FullSetOpensThePersonalFieldsWithKeepAndReplace()
+    procedure FullSetOpensThePersonalFieldsWithKeepAndReplaceEnabled()
     begin
         RulesCanBeChanged := true;
         OpenPersonalFields('Repro Kit');
@@ -94,6 +94,7 @@ codeunit 98635 "Repro Permission Test"
         ReproKit: Record "Repro Kit";
         ReproKitMgt: Codeunit "Repro Kit Mgt.";
         CompanyExists: Boolean;
+        KitExists: Boolean;
     begin
         Cleanup();
         ReproKit := Library.CreateKit('TEST-PERM', Library.CreateHeader('H1'), 0);
@@ -103,39 +104,36 @@ codeunit 98635 "Repro Permission Test"
         asserterror ReproKitMgt.CreateCompany(ReproKit);
 
         Assert.ExpectedError('Sorry, the current permissions prevented the action.');
-        // Clean up first, so that a failing check leaves nothing behind.
+        Assert.ExpectedError('Company Insert');
+        // The state is read and cleaned up before it is checked, so that a failing check leaves nothing behind.
         PermissionsMock.ClearAssignments();
         CompanyExists := Company.Get('REPRO-TEST-PERM');
-        ReproKit.Get('TEST-PERM');
+        KitExists := ReproKit.Get('TEST-PERM');
         Cleanup();
+        Assert.IsTrue(KitExists, 'The kit is gone.');
         Assert.IsFalse(CompanyExists, 'A company was left behind.');
         Assert.AreNotEqual(ReproKit.Status::"Company Created", ReproKit.Status, 'The kit says that it has a company.');
     end;
 
     [Test]
+    procedure CollectSetTakesAPackWithReadableTables()
+    var
+        TestEntry: Record "Repro Test Entry";
+        TempReproKitRecord: Record "Repro Kit Record" temporary;
+    begin
+        TestEntry := CollectInventoryPack('Repro Test Tables', TempReproKitRecord);
+
+        Assert.IsTrue(Library.InKit(TempReproKitRecord, TestEntry), 'The entry of the pack is not in the kit.');
+    end;
+
+    [Test]
     procedure PackWithATableThatCannotBeReadIsLeftOut()
     var
-        TestHeader: Record "Repro Test Header";
-        TestLine: Record "Repro Test Line";
         TestEntry: Record "Repro Test Entry";
-        ReproKit: Record "Repro Kit";
         ReproKitTable: Record "Repro Kit Table";
         TempReproKitRecord: Record "Repro Kit Record" temporary;
-        TestPackTables: Codeunit "Repro Test Pack Tables";
     begin
-        Library.ClearData();
-        BindSubscription(TestPackTables);
-        TestHeader := Library.CreateHeader('H1');
-        Library.CreateItem('I1', '');
-        Library.CreateLine('H1', 10000, TestLine.Type::Item, 'I1');
-        TestEntry := Library.CreateEntry(1, 'I1', true);
-        Library.CreateEntryDetail(1, 1);
-        LowerPermissions('Repro Kit - Collect', 'Repro Test No Detail');
-        ReproKit := Library.CreateKit('T1', TestHeader, 0);
-        ReproKit."Include Inventory" := true;
-        ReproKit.Modify(false);
-
-        Library.CollectKit(ReproKit, TempReproKitRecord);
+        TestEntry := CollectInventoryPack('Repro Test No Detail', TempReproKitRecord);
 
         Assert.IsFalse(Library.InKit(TempReproKitRecord, TestEntry), 'An entry of a pack that is left out is in the kit.');
         Assert.IsTrue(ReproKitTable.Get('T1', Database::"Repro Test Entry Detail"), 'The table that cannot be read is not in the table list.');
@@ -173,7 +171,29 @@ codeunit 98635 "Repro Permission Test"
         ReproKitCard.Close();
     end;
 
-    // The user has the permission set of the app, all objects of other apps and may read the test tables, nothing else.
+    // Collects a kit with the inventory pack with Repro Kit - Collect. The pack consists of the test entries and their details.
+    local procedure CollectInventoryPack(TestTableSet: Code[20]; var TempReproKitRecord: Record "Repro Kit Record" temporary) TestEntry: Record "Repro Test Entry"
+    var
+        TestHeader: Record "Repro Test Header";
+        TestLine: Record "Repro Test Line";
+        ReproKit: Record "Repro Kit";
+        TestPackTables: Codeunit "Repro Test Pack Tables";
+    begin
+        Library.ClearData();
+        BindSubscription(TestPackTables);
+        TestHeader := Library.CreateHeader('H1');
+        Library.CreateItem('I1', '');
+        Library.CreateLine('H1', 10000, TestLine.Type::Item, 'I1');
+        TestEntry := Library.CreateEntry(1, 'I1', true);
+        Library.CreateEntryDetail(1, 1);
+        LowerPermissions('Repro Kit - Collect', TestTableSet);
+        ReproKit := Library.CreateKit('T1', TestHeader, 0);
+        ReproKit."Include Inventory" := true;
+        ReproKit.Modify(false);
+        Library.CollectKit(ReproKit, TempReproKitRecord);
+    end;
+
+    // The user has the permission set of the app, what a basic permission set gives every user, and may read the test tables.
     local procedure LowerPermissions(AppSet: Code[20]; TestTableSet: Code[20])
     var
         TestHeader: Record "Repro Test Header";

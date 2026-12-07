@@ -8,7 +8,7 @@ permissionset 98515 "Repro Kit - Collect"
     Assignable = true;
 
     Permissions =
-        // The kit file names the installed apps. The basic permission sets do not grant direct read on this table.
+        // The kit file names the installed apps and the import check compares them. The basic permission sets do not grant direct read on this table.
         tabledata "NAV App Installed App" = R,
         table "Repro Kit" = X,
         tabledata "Repro Kit" = RIMD,

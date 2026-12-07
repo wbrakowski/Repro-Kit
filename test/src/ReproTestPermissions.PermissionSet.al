@@ -1,14 +1,12 @@
 namespace ReproKit.Test;
 
-using ReproKit;
 using System.Environment;
 
-// What a user has besides the permission set of the app: all objects but the ones of the app, and the list of companies.
+// What LOGIN, SYSTEM APP - BASIC and D365 BASIC give every user: execute on all objects and the list of companies.
 permissionset 98632 "Repro Test Objects"
 {
     Caption = 'Repro Test Objects', Locked = true;
     Assignable = true;
-    ExcludedPermissionSets = "Repro Kit";
 
     Permissions =
         tabledata Company = R,

@@ -31,7 +31,7 @@ Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0
 
 When an older version is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.2.0` instead of `Install-NAVApp`. The kits you have stay. Coming from 0.1.0.0, **Anonymize on Export** is switched on for them. Coming from 0.2.0.0, it stays the way you set it.
 
-Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect, preview and export, no companies, no changes to the rules for personal fields).
+Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect, preview and export, no companies, no changes to the rules for personal fields). Creating and deleting a repro company also needs insert and delete permission on the list of companies (table `Company`). Neither permission set grants it. SUPER has it, which standard permission set is enough for other users is not checked yet.
 
 Install it in every environment that takes part: where the error occurs and where you want to reproduce it. To build it yourself, open `Repro-Kit.code-workspace` in VS Code with the AL Language extension. The app in `test` is only needed for development.
 
