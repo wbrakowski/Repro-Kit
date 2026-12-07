@@ -12,22 +12,24 @@ Typical use:
 
 The environments do not have to match. Another Business Central version, another country, missing apps or other app versions do not block the import. The check lists what differs and the affected tables and fields are skipped. The kit also works inside one environment, without a file.
 
-**Status:** early development. Collecting (in background sessions with progress and log), preview, copying into a new company, deleting it again, and export and import of kit files work. Findings, neutralizing and rules are not there yet. See [docs/concept.md](docs/concept.md) for the design and [CHANGELOG.md](CHANGELOG.md) for what changed.
+**Status:** early development. Collecting (in background sessions with progress and log), preview, copying into a new company, deleting it again, export and import of kit files, anonymization of the kit file and entry packs for inventory and open entries work. Findings, neutralizing and rules are not there yet. See [docs/concept.md](docs/concept.md) for the design and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
-**Important:** use at your own risk, without warranty (see [LICENSE](LICENSE)). A kit file contains real data of the source environment, and nothing in it is anonymized yet. Handle it like the data itself and see [Personal data](#personal-data) before you take a kit out of an environment.
+**Important:** use at your own risk, without warranty (see [LICENSE](LICENSE)). A kit file is anonymized by default: names, addresses, e-mail addresses, phone numbers and bank data are replaced. It still contains the business data of the source environment, and the anonymization has limits. Handle the file with care and see [Personal data](#personal-data) before you take a kit out of an environment.
 
 ## Installation
 
-The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.1.0.0.app` (Business Central 29.0 or later).
+The compiled app is in the repository root: `Waldemar Brakowski_Repro Kit_0.2.0.0.app` (Business Central 29.0 or later).
 
-- Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file.
+- Business Central online or a container: open **Extension Management**, choose **Manage**, **Upload Extension** and select the file. This also upgrades an installed version 0.1.0.0.
 - On-premises with PowerShell:
 
 ```powershell
-Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.1.0.0.app" -SkipVerification
-Sync-NAVApp -ServerInstance BC -Name "Repro Kit"
-Install-NAVApp -ServerInstance BC -Name "Repro Kit"
+Publish-NAVApp -ServerInstance BC -Path ".\Waldemar Brakowski_Repro Kit_0.2.0.0.app" -SkipVerification
+Sync-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.0.0
+Install-NAVApp -ServerInstance BC -Name "Repro Kit" -Version 0.2.0.0
 ```
+
+When version 0.1.0.0 is installed, run `Start-NAVAppDataUpgrade -ServerInstance BC -Name "Repro Kit" -Version 0.2.0.0` instead of `Install-NAVApp`. The kits you have stay, and **Anonymize on Export** is switched on for them.
 
 Then assign the permission set `Repro Kit` (everything) or `Repro Kit - Collect` (collect and preview only, no companies).
 
@@ -38,7 +40,7 @@ Install it in every environment that takes part: where the error occurs and wher
 ### In one environment
 
 1. Open **Repro Kits** and choose **New Kit**. Enter a code, the table of the record and a filter that selects at most 50 records. **Choose Record** lets you pick the root record from the list of the root table.
-2. Choose **Collect and Preview**. The collection runs in a session of its own and the dialog shows the current step. The page then lists every table with the number of records and the reason (root, reference, detail, small table, dimension set, skipped).
+2. Choose **Collect and Preview**. The collection runs in a session of its own and the dialog shows the current step. The page then lists every table with the number of records and the reason (root, reference, detail, small table, dimension set, entry pack, skipped).
 3. Choose **Create Company**. A company named `REPRO-` plus the kit code is created and the records are copied into it.
 4. Choose **Open Company** to work in it, and **Delete Company** when you are done. Only companies created by Repro Kit can be deleted.
 
@@ -56,14 +58,25 @@ If tables could not be read, a message tells how many and why: no read permissio
 
 Creating and deleting companies is refused in a Business Central online production environment.
 
+### Inventory and open entries
+
+A kit does not copy ledgers. A sales order therefore arrives with items that have no stock and a customer without a balance. When the error needs them, switch on a pack in the group **Entries** of the kit card before you collect:
+
+- **Include Inventory** takes the item ledger, value, item application and warehouse entries of the items the kit uses. These items then have their quantity on hand and their cost in the new company.
+- **Include Open Entries** takes the open ledger entries of the customers and vendors the kit uses, with their detailed entries. Balance, remaining amounts and due dates then match the source.
+
+Only the records the kit uses get entries: the items on the lines of your order, not every item that is in the kit because the item table is small. An item gets all of its entries or none. With more than 10,000 entries in one table it gets none, and the note of the table line names it. The entries keep their numbers, and the preview shows them with the reason Entry Pack.
+
+The packs do not copy G/L entries, VAT entries, bank entries or posted documents. You can post in the new company, but the sub ledger does not match the general ledger there. Copying ledger entries needs direct insert permission on the ledger tables, which SUPER has and the standard permission sets do not have.
+
 ### Between two environments
 
-1. In the source environment open the kit and choose **Export to File**. The browser downloads `<code>.reprokit`.
+1. In the source environment open the kit and choose **Export to File**. The browser downloads `<code>.reprokit`. The file is anonymized unless you switch **Anonymize on Export** off on the kit card, see [Personal data](#personal-data).
 2. In the target environment open **Repro Kits** and choose **Import from File**.
 
 ![Import from File in the kit list](docs/images/03-import-menu.png)
 
-3. Repro Kit checks the file against the target environment before anything is written. Everything that differs is a warning: another Business Central version or country, apps that are missing or have another version, tables and fields that do not exist here or have another type. The affected parts are skipped and counted. Only a kit code that is already in use with a company blocks the import.
+3. Repro Kit checks the file against the target environment before anything is written. Everything that differs is a warning: another Business Central version or country, apps that are missing or have another version, tables and fields that do not exist here or have another type, a file that is not anonymized. The affected parts are skipped and counted. Only a kit code that is already in use with a company blocks the import.
 
 ![The import check. Here the kit exists in the register without a company, so its entry is replaced](docs/images/04-import-check.png)
 
@@ -81,38 +94,55 @@ An imported kit has no data in the environment itself, only in the file. Collect
 
 ### What the kit file contains
 
-A zip file with `manifest.json` and one JSON file per table. The manifest records the Business Central version, the country, the installed apps with versions, the root record and, per table, the fields and the number of records. BLOB fields are stored as Base64. Media and record ID fields are not exported.
+A zip file with `manifest.json` and one JSON file per table. The manifest records the Business Central version, the country, the installed apps with versions, the root record, whether the file is anonymized, the entry packs and, per table, the fields, the replaced fields and the number of records. BLOB fields are stored as Base64. Media and record ID fields are not exported.
 
 ## Known limits
 
 - Records that another app rejects on insert are not imported. The number is shown per table in the kit table lines, with the first error text in **Skip Reason**. Example: the table `Expense` of the Expense Management app refuses expenses whose report is already released.
 - Tables that cannot be read are skipped, for example without read permission, or tables of an app whose session stops when the table is opened. The kit lists them with the reason Skipped, their data is missing in the kit.
 - A child table is only searched when the relation field is the first field of a key. Other child tables are not scanned and are logged as skipped.
-- Not copied: users, permissions, secrets in isolated storage, tables without company scope, media, ledgers and therefore inventory and balances.
+- Not copied: users, permissions, secrets in isolated storage, tables without company scope, media.
+- Ledgers are only copied through the two entry packs. G/L entries, VAT entries, bank entries, registers, posted documents, reservation and item tracking entries are never copied. With a pack the sub ledger does not match the general ledger, cost adjustment and posting inventory cost to G/L are not meaningful, and statistics beyond quantity, cost, balance and open items are wrong.
+- An item, customer or vendor only gets entries when the kit uses it. When the document lines are a small table and the items are not, the items of the lines are not in the kit and get no entries.
 - Apps missing in the target lose their tables, fields and logic. The import check lists them. If the error depends on such an app, install it in the target first.
 - A kit is deliberately partial and inserted without triggers. Reports and totals are not meaningful in a repro company.
-- The kit can contain personal data and setups with live addresses. Nothing is anonymized or neutralized yet, see [Personal data](#personal-data).
+- Anonymization only covers the kit file and only the fields it recognizes, see [Personal data](#personal-data). Setups with live addresses (interfaces, mail) are copied as they are, nothing is neutralized yet.
 
 The full list is in [docs/concept.md](docs/concept.md).
 
 ## Personal data
 
-A kit contains real records, and nothing in it is anonymized yet.
+A kit contains real records. When the kit file is written, personal data is replaced, unless you switch **Anonymize on Export** off on the kit card.
 
-- Small tables are taken completely. A kit for one sales order can contain all employees and bank accounts, and in a small company all customers, vendors and contacts as well.
+**What is replaced:** names, addresses, e-mail addresses, phone and fax numbers, bank account numbers and IBANs, registration and other identity numbers. The fields are recognized by their name, so tables of other apps are covered as well. The same value gets the same replacement in every table of the file: a customer name on the customer, on the order and on a ledger entry is still the same text, so the records fit together. The replacement cannot be traced back, and the next file uses other replacements. Length and shape stay (an IBAN keeps its letters and its length, an e-mail address ends with `@example.com`), because errors often depend on them.
+
+**What is not replaced:**
+
+- Numbers and codes that identify a record: customer number, vendor number, user id, document number.
+- Post code, city and country.
+- Free text: descriptions, comments, work descriptions, text in BLOB fields. A company name inside a description stays.
+- Names in fields the rules do not recognize, for example a plain "Name" in a table that has no address, e-mail, phone or bank field, or a field whose name does not say what it holds.
+- Dates, amounts, quantities and everything else that is not text.
+- A company created with **Create Company** in the same environment. It is an exact copy, the data does not leave the environment.
+
+**Check before you send.** The action **Personal Fields** on the kit card lists the fields that are replaced in the tables of the kit. **Show All Fields** shows the other text fields. **Replace** adds a field that was missed, **Keep** leaves the real values of a field in the file when the error depends on them. Both decisions hold for all kits of the environment.
+
+Beyond that:
+
+- Small tables are taken completely. A kit for one sales order can contain all employees and bank accounts, and in a small company all customers, vendors and contacts as well. Anonymized or not, this is business data of the source environment.
 - A test or QA environment is not harmless by itself. If it was copied from production, it holds the same personal data as production.
 - Only take a kit out of an environment when the owner of the data allows it. If you work for a customer, your contract has to cover copying the data to your machine.
-- Send and store the file like the data itself. Delete the file and the repro company when the error is found.
-- The safest source is an environment with demo data or a sandbox that was anonymized first, for example with the [Record-Deletion-Tool](https://github.com/wbrakowski/Record-Deletion-Tool).
+- Send and store the file with care. Delete the file and the repro company when the error is found.
+- The import check warns when a file is not anonymized, and the kit list shows it.
+- The safest source is still an environment with demo data or a sandbox that was anonymized first, for example with the [Record-Deletion-Tool](https://github.com/wbrakowski/Record-Deletion-Tool).
 
-Anonymization on export is planned. This section is a hint from a developer, not legal advice.
+The anonymization lowers the risk, it does not make a file safe to publish. This section is a hint from a developer, not legal advice.
 
 ## Planned features
 
-- List of differences after import, for example inventory that was not copied
+- List of differences after import, for example entries that were not copied
 - Neutralize rules for interfaces and mail setup, user mapping
-- Rules as data: include a table completely, exclude a table, entry packs
-- Anonymization
+- Rules as data: include a table completely, exclude a table, further entry packs, anonymization rules as a file
 
 ## Technical details
 
@@ -125,7 +155,7 @@ Anonymization on export is planned. This section is a hint from a developer, not
 
 ## Repository layout
 
-- `Waldemar Brakowski_Repro Kit_0.1.0.0.app`: the compiled app
+- `Waldemar Brakowski_Repro Kit_0.2.0.0.app`: the compiled app
 - `app/`: the extension
 - `test/`: automated tests (AL Test Toolkit)
 - `docs/`: concept and the screenshots used here

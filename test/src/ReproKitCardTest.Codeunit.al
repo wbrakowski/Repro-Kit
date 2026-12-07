@@ -61,6 +61,72 @@ codeunit 98613 "Repro Kit Card Test"
         ReproKitCard.Close();
     end;
 
+    [Test]
+    [HandlerFunctions('PersonalFieldsShowTheName')]
+    procedure CardSetsThePacksAndOpensThePersonalFields()
+    var
+        TestPerson: Record "Repro Test Person";
+        ReproKit: Record "Repro Kit";
+        TempReproKitRecord: Record "Repro Kit Record" temporary;
+        ReproKitCard: TestPage "Repro Kit Card";
+    begin
+        Library.ClearData();
+        TestPerson.Init();
+        TestPerson."No." := 'P1';
+        TestPerson.Name := 'Real Name';
+        TestPerson.Insert(false);
+        ReproKit := Library.CreateKit('T1', TestPerson, 0);
+        Library.CollectKit(ReproKit, TempReproKitRecord);
+
+        ReproKitCard.OpenEdit();
+        ReproKitCard.GoToRecord(ReproKit);
+        Assert.IsTrue(ReproKitCard."Anonymize on Export".AsBoolean(), 'The card does not show the anonymization as switched on.');
+        ReproKitCard."Include Inventory".SetValue(true);
+        ReproKitCard."Include Open Entries".SetValue(true);
+        ReproKitCard.PersonalFields.Invoke();
+        ReproKitCard.Close();
+
+        ReproKit.Get('T1');
+        Assert.IsTrue(ReproKit."Include Inventory", 'The inventory pack was not stored.');
+        Assert.IsTrue(ReproKit."Include Open Entries", 'The open entries pack was not stored.');
+    end;
+
+    [Test]
+    procedure ImportedKitCannotChangePacksOrAnonymization()
+    var
+        TestHeader: Record "Repro Test Header";
+        ReproKit: Record "Repro Kit";
+        ReproKitCard: TestPage "Repro Kit Card";
+    begin
+        Library.ClearData();
+        TestHeader := Library.CreateHeader('H1');
+        ReproKit := Library.CreateKit('T1', TestHeader, 0);
+        ReproKit.Origin := ReproKit.Origin::Imported;
+        ReproKit.Modify(false);
+
+        ReproKitCard.OpenEdit();
+        ReproKitCard.GoToRecord(ReproKit);
+
+        Assert.IsFalse(ReproKitCard."Include Inventory".Editable(), 'The inventory pack can be changed for an imported kit.');
+        Assert.IsFalse(ReproKitCard."Include Open Entries".Editable(), 'The open entries pack can be changed for an imported kit.');
+        Assert.IsFalse(ReproKitCard."Anonymize on Export".Editable(), 'The anonymization can be changed for an imported kit.');
+        Assert.IsTrue(ReproKitCard.Anonymized.Visible(), 'The card of an imported kit does not show whether the file was anonymized.');
+        ReproKitCard.Close();
+    end;
+
+    [PageHandler]
+    procedure PersonalFieldsShowTheName(var PersonalFields: TestPage "Repro Kit Personal Fields")
+    begin
+        PersonalFields.Filter.SetFilter("Field Name", 'Name');
+        Assert.IsTrue(PersonalFields.First(), 'The name is not listed as a personal field.');
+        Assert.AreEqual(Format("Repro Kit Field Action"::Replace), PersonalFields.Action.Value(), 'The name is not replaced.');
+        PersonalFields.Filter.SetFilter("Field Name", '');
+        PersonalFields.ShowAllFields.Invoke();
+        PersonalFields.Filter.SetFilter("Field Name", 'Header Code');
+        Assert.IsFalse(PersonalFields.First(), 'A field that points to another record is offered.');
+        PersonalFields.Close();
+    end;
+
     [ModalPageHandler]
     procedure ListShowsOnlySecondHeader(var HeaderList: TestPage "Repro Test Header List")
     begin
