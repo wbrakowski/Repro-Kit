@@ -49,7 +49,7 @@ Before every commit, search the changed files for such names. If one is found, r
 - `Subtype = Test`, `TestPermissions = Disabled`, assertions with `Library Assert`.
 - A test that calls `Commit()` needs `[TransactionModel(TransactionModel::AutoCommit)]` and must clean up its own data.
 - `asserterror` is always followed by `Assert.ExpectedError('<text>')`.
-- Use the test app's own tables for data, not real business tables.
+- Use the test app's own tables for data, not real business tables. The one exception is `Repro Real Entry Test`: it reads ledger entries of the demo company without changing them and does nothing when there are none.
 - A test that creates a company uses a name with the prefix `REPRO-TEST` and removes exactly that company at the end and, as a safety net, at the start.
 
 ## After Every Change

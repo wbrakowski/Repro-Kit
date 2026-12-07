@@ -4,12 +4,12 @@ using Microsoft.Finance.GeneralLedger.Ledger;
 using Microsoft.Inventory.Item;
 using Microsoft.Inventory.Ledger;
 using Microsoft.Purchases.Payables;
+using Microsoft.Sales.Receivables;
 using ReproKit;
 using System.Environment;
 using System.TestLibraries.Utilities;
 
-// The other tests put tables of their own in the place of the ledger tables. This one reads the ledger entries
-// of an item of the demo company and writes them into a company of its own. It changes nothing in the demo company.
+// Reads real ledger entries of the company it runs in and writes them only into a company of its own.
 codeunit 98619 "Repro Real Entry Test"
 {
     Subtype = Test;
@@ -37,7 +37,10 @@ codeunit 98619 "Repro Real Entry Test"
         ReproKitMgt.CreateCompany(ReproKit);
 
         VerifyPackTables(ReproKit);
-        VerifyEntriesOfItem(Item, ReproKit."Company Name");
+        VerifyInventoryOfItem(Item."No.", ReproKit."Company Name");
+        VerifyOpenEntriesOfVendor(Item."Vendor No.", ReproKit."Company Name");
+        VerifyLastGLEntry(ReproKit."Company Name");
+
         ReproKitMgt.DeleteCompany(ReproKit);
         Assert.IsFalse(Company.Get('REPRO-TEST-REAL'), 'The company still exists.');
         Cleanup();
@@ -51,12 +54,12 @@ codeunit 98619 "Repro Real Entry Test"
         Item.SetLoadFields("No.", "Vendor No.");
         if Item.FindSet() then
             repeat
-                if HasItemLedgerEntries(Item."No.") then begin
-                    if HasOpenVendorEntries(Item."Vendor No.") then
-                        exit(true);
-                    if FirstItemNo = '' then
-                        FirstItemNo := Item."No.";
-                end;
+                if not HasItemLedgerEntries(Item."No.") then
+                    continue;
+                if HasOpenVendorEntries(Item."Vendor No.") then
+                    exit(true);
+                if FirstItemNo = '' then
+                    FirstItemNo := Item."No.";
             until Item.Next() = 0;
         if FirstItemNo = '' then
             exit(false);
@@ -109,6 +112,7 @@ codeunit 98619 "Repro Real Entry Test"
         TargetRef: RecordRef;
         RecordsInKit: Integer;
     begin
+        ReproKitTable.SetLoadFields("No. of Records", "No. of Failed Records");
         if ReproKitTable.Get(ReproKit.Code, TableID) then begin
             RecordsInKit := ReproKitTable."No. of Records";
             Assert.AreEqual(0, ReproKitTable."No. of Failed Records", StrSubstNo('Records of table %1 could not be written.', TableID));
@@ -117,29 +121,62 @@ codeunit 98619 "Repro Real Entry Test"
         Assert.AreEqual(RecordsInKit, TargetRef.Count(), StrSubstNo('Wrong number of records of table %1 in the new company.', TableID));
     end;
 
-    // The numbers above come from the kit. These come from the demo company, so a kit that took too little is noticed.
-    local procedure VerifyEntriesOfItem(Item: Record Item; TargetCompanyName: Text[30])
+    // Compared with the source company, so a kit that took too little is noticed.
+    local procedure VerifyInventoryOfItem(ItemNo: Code[20]; TargetCompanyName: Text[30])
     var
         ItemLedgerEntry: Record "Item Ledger Entry";
         TargetItemLedgerEntry: Record "Item Ledger Entry";
+        ValueEntry: Record "Value Entry";
+        TargetValueEntry: Record "Value Entry";
+        TargetItemApplicationEntry: Record "Item Application Entry";
+    begin
+        ItemLedgerEntry.SetRange("Item No.", ItemNo);
+        TargetItemLedgerEntry.ChangeCompany(TargetCompanyName);
+        TargetItemLedgerEntry.SetRange("Item No.", ItemNo);
+        Assert.AreEqual(ItemLedgerEntry.Count(), TargetItemLedgerEntry.Count(), 'The item does not have all its item ledger entries in the new company.');
+        ValueEntry.SetRange("Item No.", ItemNo);
+        TargetValueEntry.ChangeCompany(TargetCompanyName);
+        TargetValueEntry.SetRange("Item No.", ItemNo);
+        Assert.AreEqual(ValueEntry.Count(), TargetValueEntry.Count(), 'The item does not have all its value entries in the new company.');
+        ItemLedgerEntry.SetLoadFields("Entry No.");
+        ItemLedgerEntry.FindFirst();
+        TargetItemApplicationEntry.ChangeCompany(TargetCompanyName);
+        TargetItemApplicationEntry.SetRange("Item Ledger Entry No.", ItemLedgerEntry."Entry No.");
+        Assert.IsFalse(TargetItemApplicationEntry.IsEmpty(), 'The first item ledger entry of the item has no application entry in the new company.');
+    end;
+
+    local procedure VerifyOpenEntriesOfVendor(VendorNo: Code[20]; TargetCompanyName: Text[30])
+    var
         VendorLedgerEntry: Record "Vendor Ledger Entry";
         TargetVendorLedgerEntry: Record "Vendor Ledger Entry";
-        GLEntry: Record "G/L Entry";
-        TargetGLEntry: Record "G/L Entry";
+        TargetDetailedVendorLedgEntry: Record "Detailed Vendor Ledg. Entry";
     begin
-        ItemLedgerEntry.SetRange("Item No.", Item."No.");
-        TargetItemLedgerEntry.ChangeCompany(TargetCompanyName);
-        TargetItemLedgerEntry.SetRange("Item No.", Item."No.");
-        Assert.AreEqual(ItemLedgerEntry.Count(), TargetItemLedgerEntry.Count(), 'The item does not have all its item ledger entries in the new company.');
-        if not HasOpenVendorEntries(Item."Vendor No.") then
+        if not HasOpenVendorEntries(VendorNo) then
             exit;
-        VendorLedgerEntry.SetRange("Vendor No.", Item."Vendor No.");
+        VendorLedgerEntry.SetRange("Vendor No.", VendorNo);
         VendorLedgerEntry.SetRange(Open, true);
         TargetVendorLedgerEntry.ChangeCompany(TargetCompanyName);
-        TargetVendorLedgerEntry.SetRange("Vendor No.", Item."Vendor No.");
+        TargetVendorLedgerEntry.SetRange("Vendor No.", VendorNo);
         Assert.AreEqual(VendorLedgerEntry.Count(), TargetVendorLedgerEntry.Count(), 'The vendor of the item does not have exactly its open entries in the new company.');
+        TargetDetailedVendorLedgEntry.ChangeCompany(TargetCompanyName);
+        TargetDetailedVendorLedgEntry.SetRange("Vendor No.", VendorNo);
+        Assert.IsFalse(TargetDetailedVendorLedgEntry.IsEmpty(), 'The open entries of the vendor have no detailed entries in the new company.');
+    end;
+
+    // The last G/L entry comes with the open entries, whichever customer or vendor they belong to.
+    local procedure VerifyLastGLEntry(TargetCompanyName: Text[30])
+    var
+        GLEntry: Record "G/L Entry";
+        TargetGLEntry: Record "G/L Entry";
+        TargetCustLedgerEntry: Record "Cust. Ledger Entry";
+        TargetVendorLedgerEntry: Record "Vendor Ledger Entry";
+    begin
+        TargetCustLedgerEntry.ChangeCompany(TargetCompanyName);
+        TargetVendorLedgerEntry.ChangeCompany(TargetCompanyName);
+        if TargetCustLedgerEntry.IsEmpty() and TargetVendorLedgerEntry.IsEmpty() then
+            exit;
         GLEntry.SetLoadFields("Entry No.");
-        GLEntry.FindLast();
+        Assert.IsTrue(GLEntry.FindLast(), 'The source company has no G/L entry.');
         TargetGLEntry.ChangeCompany(TargetCompanyName);
         Assert.IsTrue(TargetGLEntry.Get(GLEntry."Entry No."), 'The last G/L entry is missing in the new company.');
     end;
