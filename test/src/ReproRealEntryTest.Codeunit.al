@@ -128,6 +128,7 @@ codeunit 98619 "Repro Real Entry Test"
         TargetItemLedgerEntry: Record "Item Ledger Entry";
         ValueEntry: Record "Value Entry";
         TargetValueEntry: Record "Value Entry";
+        ItemApplicationEntry: Record "Item Application Entry";
         TargetItemApplicationEntry: Record "Item Application Entry";
     begin
         ItemLedgerEntry.SetRange("Item No.", ItemNo);
@@ -140,9 +141,10 @@ codeunit 98619 "Repro Real Entry Test"
         Assert.AreEqual(ValueEntry.Count(), TargetValueEntry.Count(), 'The item does not have all its value entries in the new company.');
         ItemLedgerEntry.SetLoadFields("Entry No.");
         ItemLedgerEntry.FindFirst();
+        ItemApplicationEntry.SetRange("Item Ledger Entry No.", ItemLedgerEntry."Entry No.");
         TargetItemApplicationEntry.ChangeCompany(TargetCompanyName);
         TargetItemApplicationEntry.SetRange("Item Ledger Entry No.", ItemLedgerEntry."Entry No.");
-        Assert.IsFalse(TargetItemApplicationEntry.IsEmpty(), 'The first item ledger entry of the item has no application entry in the new company.');
+        Assert.AreEqual(ItemApplicationEntry.Count(), TargetItemApplicationEntry.Count(), 'The first item ledger entry of the item does not have all its application entries in the new company.');
     end;
 
     local procedure VerifyOpenEntriesOfVendor(VendorNo: Code[20]; TargetCompanyName: Text[30])
